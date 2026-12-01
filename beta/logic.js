@@ -1877,7 +1877,7 @@
 
   // 立っているプレイヤーの移動（混雑で遅くなる・人に押される）。動いたら true
   const BUMP_R = 0.3; // 立っている人とぶつかる距離（2026-12-01・アンケート：立っている人の当たり判定がきつい・ぶつかりやすすぎる。前は 0.42）
-  const SHOVE_MIND = 2; // 押しのけた人 1 人ごとに精神 -2（同じ人は 2.5 秒あける）
+  const SHOVE_MIND = 0; // 押しのけても精神は減らない（2026-12-01・本人／アンケート「ぶつかりやすすぎる」など。前は 1 人ごとに -2）
   function movePlayer(g, pl, input, dt) {
     let moving = false, mvDir = null;
       let mx = input.mx || 0, mz = input.mz || 0;
