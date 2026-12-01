@@ -547,9 +547,8 @@
     if (p.type === 'yankee') yankeeStyle(H, p);
     H.costume = costumeOf(p);
     if (H.costume) addCostume(H, p, H.costume);
-    if (LOOK2) { // 輪郭線（頭・髪・胴・腰だけ。重くならないように）と足もとの影
-      for (const m of [head, chest, hips]) addOutline(m, m === head ? 1.07 : 1.09);
-      head.children.forEach((c) => { if (c.material === hair) addOutline(c, 1.05); });
+    if (LOOK2) { // 足もとの影
+      // 輪郭線は 2026-12-01 にやめた（本人：いらない）。addOutline は残してある
       const sh = new T3.Mesh(SHADOW_G, SHADOW_M); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.scale.setScalar(h * 0.2); root.add(sh); H.shadow = sh;
     }
     root.traverse(o => { if (o.isMesh) o.frustumCulled = true; });
