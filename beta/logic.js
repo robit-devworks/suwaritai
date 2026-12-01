@@ -172,7 +172,7 @@
     return o;
   }
   // レベル：経験値の表（lv → lv+1 に必要な経験値）
-  function xpNeed(lv) { return 60 + 20 * lv; }
+  function xpNeed(lv) { return lv <= 30 ? 60 + 20 * lv : 400; } // Lv31 からは 1 レベル 400 で平ら（2026-12-01・本人：上限を 60 にしたら長すぎた。Lv30 までは前と同じ）
   function levelOf(xp) { let lv = 1, x = xp || 0; while (x >= xpNeed(lv) && lv < 99) { x -= xpNeed(lv); lv++; } return { lv, into: x, need: xpNeed(lv) }; }
   function statPoints(lv) { return Math.min(STAT_CAP_TOTAL, Math.max(0, lv - 1)); }
   function xpGain(g) { const sc = finalScore(g), res = g.multi ? (g.pi >= 0 ? g.players[g.pi].result : null) : g.result; return Math.round(sc.total / 10) + g.stats.stations * 3 + (res && res.cause === 'clear' ? 30 : 0); }
