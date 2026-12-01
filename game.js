@@ -2613,7 +2613,7 @@
         + '<h3 style="margin:12px 0 4px">🧪 座り方の案内のお試し（はじめての 1 回目と同じ・ランキングなし）</h3><div class="btest"><button class="btn sub2" data-mode="guidetest">🔰 座り方の案内を見る</button></div>'
         + '<h3 style="margin:12px 0 4px">🧪 ボス駅テスト（毎駅がボス駅・倒れない・ランキングなし）</h3><div class="btest">'
         + '<button class="btn sub2" data-mode="bosstest:all">全部を順番に</button>'
-        + Object.keys(B).sort((a, b) => (B[a].tier || 9) - (B[b].tier || 9)).map((k) => `<button class="btn sub2" data-mode="bosstest:${k}">${tierJ[B[k].tier]}：${B[k].name}</button>`).join('') + '</div>'
+        + Object.keys(B).sort((a, b) => (B[a].tier || 9) - (B[b].tier || 9)).map((k) => `<button class="btn sub2" data-mode="bosstest:${k}">${tierJ[B[k].tier]}：${B[k].name}${B[k].off ? '（休み）' : ''}</button>`).join('') + '</div>'
         + '<h3 style="margin:12px 0 4px">📅 今日のルールのお試し（ランキングなし）</h3><div class="btest">' + SW.DAILY_RULES.map((r) => `<button class="btn sub2" data-mode="ruletest:${r.key}">${r.icon} ${r.name}</button>`).join('') + '</div>';
     }
     $('modeList').querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.mode)));
@@ -2648,7 +2648,7 @@
     const mikiwame = mode === 'mikiwame'; // 見極め線：しぐさだけで降りる人を読む（カード・悪者・落とし物・スキルなし）
     const ruleTest = mode.startsWith('ruletest:') ? SW.DAILY_RULES.find((r) => r.key === mode.slice(9)) : null; // ルールのお試し（開発者用・ランキングなし）
     const rule = mode === 'daily' ? SW.dailyRule(todayKey()) : ruleTest; // 今日のダイヤの特別ルール
-    G = resume ? SW.loadGame(resume.d) : SW.create({ seed, mode: bossTest || bossRush ? 'endless' : practice || ruleTest || mikiwame || mode === 'ranked' || mode === 'classic' ? 'normal' : mode, classic: mode === 'classic', bossTest, bossRush, practice, mikiwame, rules: rule ? [rule.key] : [], bal2: BAL2, loop: loopSel ? { day: todayKey() } : null, seatGuide: guideTest || (mode === 'normal' && !rookieSel && !(profile.plays || 0)), ease: (mode === 'normal' || mode === 'daily') && !rookieSel && (profile.earlyFail || 0) >= 2, tells: (profile.plays || 0) < 3 || guideTest, stats: profile.st, statCap: mode === 'normal' || mode === 'classic' || mode === 'daily' || mode === 'hard' || mode === 'jiji' || mode === 'mikiwame' || mode === 'ranked' ? SW.STAT_CAP_FAIR : SW.STAT_CAP_TOTAL });
+    G = resume ? SW.loadGame(resume.d) : SW.create({ seed, mode: bossTest || bossRush ? 'endless' : practice || ruleTest || mikiwame || mode === 'ranked' || mode === 'classic' ? 'normal' : mode, classic: mode === 'classic', bossTest, bossRush, practice, mikiwame, rules: rule ? [rule.key] : [], bal2: BAL2, loop: loopSel ? { day: todayKey() } : null, seatGuide: guideTest || (mode === 'normal' && !rookieSel && !(profile.plays || 0)), ease: (mode === 'normal' || mode === 'daily') && !rookieSel && (profile.earlyFail || 0) >= 2, newbie: (mode === 'normal' || mode === 'daily') && !resume && (profile.plays || 0) < 10, tells: (profile.plays || 0) < 3 || guideTest, stats: profile.st, statCap: mode === 'normal' || mode === 'classic' || mode === 'daily' || mode === 'hard' || mode === 'jiji' || mode === 'mikiwame' || mode === 'ranked' ? SW.STAT_CAP_FAIR : SW.STAT_CAP_TOTAL });
     if (bossTest && !resume) { // 🧪 ボス駅テスト：最初の駅の分を早送りして、ボス駅に着く 5 秒前から（2026-11-17・本人）。予告（着く 9 秒前）の知らせは残す
       const T = SW.C.T_TRAVEL;
       for (let i = 0; i < 30 * 120 && !(G.phase === 'travel' && G.phaseT >= T - 5); i++) { SW.update(G, 1 / 30, {}); if (!(G.phase === 'travel' && G.phaseT > T - 10)) G.events.length = 0; }
@@ -3280,6 +3280,11 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-01', t: 'はじめのうちは体力が減りにくくなった', items: [
+      '🔰 遊びはじめ（10 回目まで）は、最初の数駅の体力の減りがゆるやか。カルマもたまりにくい',
+      '🐒 動物を追い払いやすくした（つり革にぶら下がるサルにも照準が合う）',
+      '🚶 立っている人にぶつかりにくくした',
+    ] },
     { d: '2026-11-24', t: '作者の新作「オイコシタイ！」も遊べます', items: [
       '🌙 夜道で前を歩く人を、怖がらせずに追いこすバカゲー。結果画面の下と遊び方の「作者の別ゲーム」から遊びに行けます',
     ] },
@@ -4341,8 +4346,8 @@
   // ランキングの画面（2026-11-15・本人：項目が増えて見づらい）：上に「どのランキング」をアイコンで横に並べ（横にすべる）、下にその中の「今日・今週・歴代」などを出す
   const RANK_MODES = [
     { k: 'tachi', ic: '🚃', l: 'たちっぱ線', subs: [['nday', '今日'], ['nweek', '今週'], ['nbest', '歴代']] },
-    { k: 'old', ic: '🕰', l: '旧ダイヤ', subs: [['day', '今日'], ['week', '今週'], ['normal', '歴代']] },
-    { k: 'loop', ic: '🔄', l: '環状線', subs: [['loopd', '今日'], ['loop', '歴代']] },
+    { k: 'old', ic: '🕰', l: '旧ダイヤ', subs: [['day', '今日'], ['week', '今週'], ['normal', '歴代']], off: !CLASSIC_HOME }, // 今はないモードはランキングにも出さない（2026-11-24・本人）
+    { k: 'loop', ic: '🔄', l: '環状線', subs: [['loopd', '今日'], ['loop', '歴代']], off: !LOOP_HOME },
     { k: 'daily', ic: '📅', l: '今日のダイヤ', subs: [['daily', '']] },
     { k: 'mk', ic: '👀', l: '見極め線', subs: [['mkweek', '今週'], ['mkbest', '歴代']] },
     { k: 'rate', ic: '🏅', l: '対戦レート', subs: [['rkon', '']] },
@@ -4355,9 +4360,9 @@
   function setRankTab(tab) {
     if (tab === 'rk') tab = 'rkon';
     if ((tab === 'hard' || tab === 'jiji') && !profile.unlock[tab]) tab = 'nday';
-    if (!RANK_MODES.some((m) => m.subs.some((x) => x[0] === tab))) tab = 'nday';
+    if (!RANK_MODES.some((m) => !m.off && m.subs.some((x) => x[0] === tab))) tab = 'nday';
     rankTab = tab;
-    const M = rankModeOf(tab), modes = RANK_MODES.filter((m) => !m.need || profile.unlock[m.need]);
+    const M = rankModeOf(tab), modes = RANK_MODES.filter((m) => !m.off && (!m.need || profile.unlock[m.need]));
     $('rankModes').innerHTML = modes.map((m) => `<button data-rm="${m.k}" class="${m === M ? 'on' : ''}"><i>${m.ic}</i>${m.l}</button>`).join('');
     $('rankPick').innerHTML = `<i>${M.ic}</i>${M.l}<b>種類をえらぶ ▾</b>`; // リストは開きっぱなし（2026-11-15・本人：切りかえるたびに開くのはめんどう。#rankPick は隠してある）
     $('rankSub').innerHTML = M.subs.length > 1 ? M.subs.map((x) => `<button data-rs="${x[0]}" class="${x[0] === tab ? 'on' : ''}">${x[1]}</button>`).join('') : '';

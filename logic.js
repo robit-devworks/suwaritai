@@ -132,7 +132,7 @@
     const ring = [...Array(LOOP_N).keys()];
     for (let i = ring.length - 1; i > 0; i--) { const j = r.int(0, i); [ring[i], ring[j]] = [ring[j], ring[i]]; }
     const tiers = [1, 2, 3]; for (let i = 2; i > 0; i--) { const j = r.int(0, i); [tiers[i], tiers[j]] = [tiers[j], tiers[i]]; }
-    const boss = {}; LOOP_BOSS_AT.forEach((at, k) => { boss[at] = r.pick(Object.keys(BOSS).filter((b) => BOSS[b].tier === tiers[k])); });
+    const boss = {}; LOOP_BOSS_AT.forEach((at, k) => { boss[at] = r.pick(Object.keys(BOSS).filter((b) => BOSS[b].tier === tiers[k] && !BOSS[b].off)); });
     return { day: dayKey, ring, boss }; // ring[位置] = LINE の何番目の駅か
   }
   const loopAt = (g, i) => (g.loop.start + i) % LOOP_N; // 自分の i 駅目が、環状線のどの位置か
@@ -337,6 +337,7 @@
     if (opts.seatGuide && !g.multi) g.guide = { st: 'wait', tries: 0 }; // はじめての 1 回目だけ：座り方の案内（GUIDE の項）
     if (opts.classic) g.classic = true; // 🕰 旧ダイヤ（2026-11-16・本人：大型アップデート前の遊び方も残す。合図はカードに出る・落とし物いっぱい・読み的中／慣らしなし）
     if (opts.tells) g.tellsAll = true; // はじめての 3 回：降りる合図をカードに出す（練習）
+    if (opts.newbie) g.newbie = true; // 🔰 はじめのころ（遊んだ回数 10 回未満）：慣らしを長く・カルマ 0.6 倍（2026-12-01・GoatCounter：半分以上が 3 駅目までに終わり・連行 35%・どうだった？の 8 割がむずかしい／遊び方が分からない）
     if (opts.ease) g.ease = true; // 続けて早く倒れた人：次の 1 回をこっそりやさしく（WARMUP の項）
     if (opts.practice) { g.practice = true; g.stats.saves = 0; } // 練習乗車：倒れても続けられる（gameOver の practiceSave）
     if (opts.bossRush) { g.bossRush = true; g.endless = true; g.villainKinds = []; g.noBoss = false; } // ボス駅ラッシュ（倒れるまで、毎駅がボス駅）
@@ -581,6 +582,7 @@
 
   // ---------------------------------------------------------------- 照準
   function headY(p) {
+    if (p.bxk === 'animal' && p.dispName === 'サル' && !p.bxDone && (p.state === 'stand' || p.state === 'walk')) return p.h * 0.93 + 0.5; // 🐒 つり革にぶら下がっている（見た目と同じ高さ・game.js の yOff 0.5。2026-12-01）
     if (p.state === 'seated') return p.h * 0.93 - 0.5 - (p.sleep ? 0.06 : 0);
     if (p.state === 'ko') return 0.25;
     return p.h * 0.93;
@@ -594,15 +596,15 @@
     let best = -1, bs = 1e9;
     for (const p of g.people) {
       if (p.state === 'gone' || p.state === 'exit' && Math.abs(p.z) > 1.5) continue;
-      const hy = headY(p);
-      for (const yy of loose ? [hy - 0.05, hy - 0.45, hy - 0.85] : [hy - 0.05, hy - 0.45]) {
+      const hy = headY(p), wide = (loose && isFoe(g, p)) || (p.bxk === 'animal' && !p.bxDone); // 動物は小さいので照準が合う広さを広く（2026-12-01・アンケート：動物を追い払うとき選択肢が出てこない） // 広く当たるのは悪者だけ（2026-12-01・アンケート：間違えて殴っちゃう）
+      for (const yy of wide ? [hy - 0.05, hy - 0.45, hy - 0.85] : [hy - 0.05, hy - 0.45]) {
         const dx = p.x - pl.x, dy = yy - ey, dz = p.z - pl.z;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d > maxD || d < 0.05) continue;
         const dot = (dx * fx + dy * fy + dz * fz) / d;
         if (dot <= 0) continue;
         const ang = Math.acos(clamp(dot, -1, 1));
-        const allow = loose ? Math.atan(0.4 / d) + 0.09 : Math.atan(0.3 / d) + 0.05;
+        const allow = wide ? Math.atan(0.4 / d) + 0.09 : Math.atan(0.3 / d) + 0.05;
         if (ang < allow) { const sc = ang / allow + d * 0.05; if (sc < bs) { bs = sc; best = p.id; } }
       }
     }
@@ -654,6 +656,7 @@
       if (w.uc) toast(g, '…変装した駅員に見られていた！', 'bad');
     }
     if (amt > 0) g.player.good = Math.max(0, (g.player.good || 0) - amt * 0.6); // 悪いことをすると良い人度が下がる
+    if (g.newbie && amt > 0 && !g.multi) amt *= 0.6; // はじめのころは連行されにくく
     amt = Math.round(amt);
     const k0 = g.player.karma;
     g.player.karma = Math.min(C.MAX_KARMA, g.player.karma + amt);
@@ -695,9 +698,11 @@
   // 半分の人が 2 駅目で倒れていた（立ちっぱなしだと 1 駅で 35〜50 減る）。一人用のたちっぱ線などは、1〜2 駅目を慣らしにする：
   //   立っているときの減りが 2 駅目に着くまで 0.35 倍、2 駅目は 0.7 倍。続けて早く倒れた人（g.ease）は 6 駅目まで さらに 0.75 倍（表には出さない）
   const WARM = [0.35, 0.35, 0.7];
+  const WARM_NEW = [0.35, 0.35, 0.5, 0.7, 0.85]; // はじめのころ（g.newbie）は 4 駅目まで慣らし・5 駅目も少しゆるく
   function warmup(g) {
     if (g.multi || g.hard || g.mikiwame || g.bossRush || g.bossTest || g.loop || g.classic) return 1;
     let k = g.station < WARM.length ? WARM[g.station] : 1;
+    if (g.newbie) k = Math.min(k, g.station < WARM_NEW.length ? WARM_NEW[g.station] : 1);
     if (g.ease && g.station < 6) k *= 0.75;
     return k;
   }
@@ -1366,6 +1371,7 @@
   // 👊 パンチの当たり（2026-11-20・アンケート：パンチの判定がよわい）：届くのは PUNCH_R。照準に誰もいなくても、
   //   ケンカ中の悪者（絡み屋・逆ギレ・帝王の一味・逃げる泥棒）が前の 45 度・1.9m 以内にいれば当てる（関係ない人には手助けしない）
   const PUNCH_R = 1.8;
+  function isFoe(g, p) { const ch = g.chikan; return !!((ch && p.id === ch.chikanId && ch.stage !== 'done') || (p.aggro && p.brute) || p.role === 'thief' || (p.role === 'suri' && p.loot)); }
   function foeNear(g) {
     const pl = g.player, ch = g.chikan, fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw);
     let best = -1, bd = 1.9;
@@ -1500,6 +1506,7 @@
     // 見習い乗車（最初の 1 回）：1 回だけ止めて教える
     if (g.rookie && !g.rookieWarned) { g.rookieWarned = true; toast(g, '🔰 その人は悪者じゃないかも？ 関係ない人を殴るとカルマがたまって連行されます', 'warn'); return; }
     if (p.type === 'alien') g.stats.alienPunch++;
+    if (g.newbie && !g.newbieWarned) { g.newbieWarned = true; toast(g, '⚠ 関係ない人を殴ると、カルマがたまって 100 で駅員に連行される。悪者は「照準を合わせて様子を見て」から', 'warn'); }
     g.stats.wrongPunch++;
     p.expr = 'angry'; p.exprT = 5; p.angry = 8; bubble(g, p, p.type === 'alien' ? 'ピギャッ!?' : thrown ? '痛っ！なに投げてるんですか！' : '痛っ！なにするんですか！', 2);
     if (p.sleep) { p.sleep = 0; p.oversleep = false; }
@@ -1679,6 +1686,7 @@
   }
 
   // 立っているプレイヤーの移動（混雑で遅くなる・人に押される）。動いたら true
+  const BUMP_R = 0.3; // 立っている人とぶつかる距離（2026-12-01・アンケート：立っている人の当たり判定がきつい・ぶつかりやすすぎる。前は 0.42）
   const SHOVE_MIND = 2; // 押しのけた人 1 人ごとに精神 -2（同じ人は 2.5 秒あける）
   function movePlayer(g, pl, input, dt) {
     let moving = false, mvDir = null;
@@ -1705,7 +1713,7 @@
       let shoved = 0;
       for (const p of g.people) {
         if (p.state === 'gone' || p.state === 'seated' || p.state === 'exit' && Math.abs(p.z) > 1.4) continue;
-        const d = dist2(p.x, p.z, pl.x, pl.z), m = 0.42;
+        const d = dist2(p.x, p.z, pl.x, pl.z), m = BUMP_R;
         if (d < m && d > 0.001 && mvDir && (p.state === 'stand' || p.state === 'walk') && !p.hold && p.state !== 'ko' && p.state !== 'fight') {
           const ux = (p.x - pl.x) / d, uz = (p.z - pl.z) / d;
           if (ux * mvDir[0] + uz * mvDir[1] > 0.25) { // 前にいる人：横へずらす（自分は止まらない）
@@ -2501,10 +2509,10 @@
   // ================================================================ ボス駅（初級・中級・最終）とイベント駅
   // たちっぱ線では 3〜4 駅目・6〜7 駅目・終点の 1〜2 つ手前にボス駅が来る（どの駅になるかは毎回ランダム。今日のダイヤはみんな同じ）
   // ボス駅で乗ってくる「困った人たち」を、次の駅に着くまでに片付ければボーナス。残っていると精神ダメージ
-  const BOSS = {
+  const BOSS = { // off: true は出てこない（作りは残す。🧪 ボス駅テストでは選べる）
     taiiku: { tier: 1, name: '体育大学前', kind: 'gym', n: [3, 3], msg: '体操部が乗ってくる。つり革で技をする人を注意しよう' },
     zoo: { tier: 1, name: '動物園前', kind: 'animal', n: [3, 3], msg: '動物が乗ってくる！？ 追い払おう' },
-    tori: { tier: 1, name: '撮り鉄の聖地', kind: 'tori', n: [3, 3], msg: '撮り鉄が通路をふさぐ。注意しよう' },
+    tori: { tier: 1, off: true, name: '撮り鉄の聖地', kind: 'tori', n: [3, 3], msg: '撮り鉄が通路をふさぐ。注意しよう' },
     senkyo: { tier: 1, name: '選挙事務所前', kind: 'cand', n: [3, 3], msg: '候補者が車内で演説を始める…' },
     yuen: { tier: 1, name: '遊園地前', kind: 'balloon', n: [3, 3], msg: '風船を持った子どもたち。割れるとびっくり' },
     furyo: { tier: 2, name: '不良高校前', kind: 'yanki', n: [3, 3], msg: 'ヤンキーが大勢乗ってくる。床に座りこむ・客にからむ' },
@@ -2552,14 +2560,14 @@
     g.bossAt = {};
     if (g.bossRush) { // ボス駅ラッシュ：初級→中級→最終を、それぞれ順番をまぜて、くり返す（毎駅がボス駅）
       const rr = rng((g.seed ^ 0xb055a5a5) >>> 0), sh = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rr.int(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-      let order = []; while (order.length < 150) for (const t of [1, 2, 3]) order = order.concat(sh(Object.keys(BOSS).filter((k) => BOSS[k].tier === t)));
+      let order = []; while (order.length < 150) for (const t of [1, 2, 3]) order = order.concat(sh(Object.keys(BOSS).filter((k) => BOSS[k].tier === t && !BOSS[k].off)));
       for (let st = 1; st <= order.length; st++) g.bossAt[st] = order[st - 1];
       return;
     }
     if (g.bossTest) { const all = Object.keys(BOSS); for (let st = 1; st <= 120; st++) g.bossAt[st] = g.bossTest === 'all' ? all[(st - 1) % all.length] : g.bossTest; return; }
     if (g.tutorial || g.jiji || opts_noBoss(g)) return;
     const r = rng((g.seed ^ 0xb055b055) >>> 0), last = lastStation(g);
-    const pick = (tier) => r.pick(Object.keys(BOSS).filter((k) => BOSS[k].tier === tier));
+    const pick = (tier) => r.pick(Object.keys(BOSS).filter((k) => BOSS[k].tier === tier && !BOSS[k].off)); // off のボス駅は出さない（2026-12-01・本人：遊んで確かめて、つまらないものは消す）
     if (g.endless) { for (let st = 4; st < 400; st += 4) g.bossAt[st] = pick(1 + ((st / 4 - 1) % 3)); return; }
     if (g.loop) { for (let i = 1; i < LOOP_N; i++) { const k = g.loop.boss[loopAt(g, i)]; if (k) g.bossAt[i] = k; } return; } // 環状線：その日のボス駅（どこから乗っても 3 つ）
     if (g.online) { g.bossAt[r.int(2, 3)] = pick(1); g.bossAt[5] = pick(3); return; }
@@ -3466,6 +3474,6 @@
     DAILY_RULES, dailyRule, hasRule, saveGame, loadGame,
     teamScore, reviveCost,
     CPU_LV, styleLv, styleParse, guestOn, boardEta, create, update, updateMulti, movePlayer, ghostStep, ghostMove, dropPlayer, botInput, finalScoreOf, standings, setCtx, PID, finalScore, checkAchievements, observe, stationName, nextStation, lastStation, person, titleFor, skillCost, rng,
-    KO_PTS, REPORT_T, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
+    KO_PTS, REPORT_T, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { warmup, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
   };
 });

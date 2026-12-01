@@ -39,7 +39,7 @@
 #dPoll{order:8;margin:6px 0;padding:8px 10px;border:2px solid #7fd1ff;border-radius:14px;background:rgba(127,209,255,.08);text-align:center}#dPoll b{display:block;color:#bfe7ff;font-size:14px}#dPoll small{display:block;font-size:11.5px;color:var(--sub);margin-top:2px}#dPoll div{display:flex;gap:6px;margin-top:6px}#dPoll .btn{flex:1;margin:0;padding:8px 4px;font-size:13px}
 #startBox small.md{display:block;font-size:.62em;font-weight:800;line-height:1.15;margin-top:2px;opacity:.92;overflow:hidden;text-overflow:ellipsis} /* かっこの中は名前の下の 2 行目に小さく（2026-11-16：長くて切れたため） */
 #title #startBox .sbw>.btn{line-height:1.15}
-#startBox .beta{display:inline-block;font-size:.62em;font-weight:900;background:#ffd447;color:#3a2600;border-radius:6px;padding:1px 5px;margin:0 2px;vertical-align:.2em}
+#startBox .beta,#dailyRow .beta{display:inline-block;font-size:.62em;font-weight:900;background:#ffd447;color:#3a2600;border-radius:6px;padding:1px 5px;margin:0 2px;vertical-align:.2em}
 #bLoop .beta{font-size:.6em;background:#2a1200;color:#ffd447;border:1.5px solid #ffd447;padding:1px 6px;letter-spacing:.02em} /* 環状線の β をはっきり：まだバランス調整中（2026-11-18・本人） */
 #ruleBox{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 #ruleBox.hidden{display:none}
@@ -506,6 +506,18 @@ html.pland #title .nmlbl{display:none}
   html:not(.pland) #title .logo .tag{display:none}
   html:not(.pland) #title #bLand, html:not(.pland) #title .small{text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8)}
 }
+/* 見極め線・今日のダイヤ・オンラインを、たちっぱ線の下に色ちがいの大きなボタンで（前の旧ダイヤ・環状線のように・2026-11-24・本人） */
+@media (orientation: portrait), (min-height: 521px) {
+  html:not(.pland) #title #dailyRow{display:flex;flex-direction:column;gap:5px}
+  html:not(.pland) #title #dailyRow .btn{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;width:100%;margin:0;padding:11px 16px!important;font-size:clamp(16px,4.6vw,18px)!important;font-weight:800;color:#fff;text-align:left;white-space:nowrap;line-height:1.15}
+  html:not(.pland) #title #dailyRow .btn .ic{font-style:normal;margin:0!important}
+  html:not(.pland) #title #dailyRow .btn .pill{margin:0 0 0 auto!important;font-size:10px;color:#fff;border-color:rgba(255,255,255,.6);background:rgba(0,0,0,.15);flex-shrink:0;max-width:none}
+  html:not(.pland) #title #dailyRow .btn .newb{position:static;margin:0;font-size:9px;padding:2px 4px}
+  html:not(.pland) #title #dailyRow .beta{display:inline-block;font-size:.62em;font-weight:900;background:#ffd447;color:#3a2600;border-radius:6px;padding:1px 5px;margin:0 0 0 -2px} /* オンラインはまだバランス調整中（2026-11-24・本人） */
+  html:not(.pland) #title #bMiki{background:linear-gradient(180deg,#5cb8e6,#2a7fb8)!important;border-color:#a8dcf5!important;box-shadow:0 4px 0 #154a6e}
+  html:not(.pland) #title #bDaily{background:linear-gradient(180deg,#f2a64e,#c46a18)!important;border-color:#f8cf98!important;box-shadow:0 4px 0 #6e3a0a}
+  html:not(.pland) #title #bOnline{background:linear-gradient(180deg,#a07af0,#6a44c4)!important;border-color:#cdb6fa!important;box-shadow:0 4px 0 #3a2278}
+}
 /* ---------- 横向きのスマホ（高さが低い画面） ---------- */
 @media (orientation: landscape) and (max-height: 520px) {
   #topL{width:min(32vw,250px)}
@@ -765,7 +777,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
     <div id="startBox"><div class="sbw"><button class="btn mainG" id="bStart">🚃 たちっぱ線</button><button class="rq" data-rule="normal" aria-label="たちっぱ線のルール">？<small>ルール</small></button></div><div class="sbw sbLoop"><button class="btn main" id="bLoop">🔄 環状線<span class="beta">β 調整中</span><small class="md">（CPU・プレイヤー乱入モード）</small></button><button class="rq" data-rule="loop" aria-label="環状線のルール">？<small>ルール</small></button></div><div class="sbw sbClassic"><button class="btn mainB" id="bClassic">🕰 旧ダイヤ<small class="md">（前の遊び方）</small></button><button class="rq" data-rule="classic" aria-label="旧ダイヤのルール">？<small>ルール</small></button></div></div>
     <div id="svBox" class="hidden"><div class="rbc"><button class="rbx" id="svX" aria-label="とじる">✕</button><h3>📝 スワリタイのアンケート</h3><p class="svN">いつも遊んでくれてありがとう！ 思ったことを、短くてもいいので教えてください（どれか 1 つでも OK）。名前や連絡先などの個人の情報は書かないでね。</p><label>👍 いいところ・好きなところ<textarea id="svG" maxlength="300" rows="3"></textarea></label><label>👎 いやなところ・むずかしいところ<textarea id="svB" maxlength="300" rows="3"></textarea></label><label>💡 こうなったらいいな<textarea id="svW" maxlength="300" rows="3"></textarea></label><p class="svE" id="svE"></p><button class="btn main" id="svGo">📨 送る（🎫 名前ガチャチケット 3 枚）</button></div></div>
     <div id="ruleBox" class="hidden"><div class="rbc"><button class="rbx" aria-label="とじる">✕</button><h3 id="ruleT"></h3><ul id="ruleL"></ul><button class="btn main" id="ruleGo">出発する</button></div></div>
-    <div class="row" id="dailyRow"><button class="btn" id="bMiki"><span class="newb">NEW</span><i class="ic">👀</i>見極め線 <span class="pill">しぐさで読む</span></button><button class="btn" id="bDaily"><i class="ic">📅</i>今日のダイヤ <span class="pill" id="dailyBest">-</span></button><button class="btn hidden" id="bOnline"><span class="newb">NEW</span><i class="ic">🌐</i>オンライン <span class="pill">対戦・レート戦β</span></button></div>
+    <div class="row" id="dailyRow"><button class="btn" id="bMiki"><span class="newb">NEW</span><i class="ic">👀</i>見極め線 <span class="pill">しぐさで読む</span></button><button class="btn" id="bDaily"><i class="ic">📅</i>今日のダイヤ <span class="pill" id="dailyBest">-</span></button><button class="btn hidden" id="bOnline"><span class="newb">NEW</span><i class="ic">🌐</i>オンライン<span class="beta">β 調整中</span> <span class="pill">対戦・レート戦</span></button></div>
     <div class="row" id="modesRow"><button class="btn sub2" id="bModes">🔒 ほかの路線</button><button class="btn sub2 hidden" id="bVideo"><i class="ic">🎬</i>動画で見る <span class="pill">PV・作者の実況プレイ</span></button><button class="btn sub2" id="bOthers"><i class="ic">🎮</i>別のゲーム</button></div>
     <div class="row"><button class="btn sub2" id="bHow"><i class="ic">📖</i>遊び方</button><button class="btn sub2" id="bRank"><i class="ic">🏆</i>ランキング</button><button class="btn sub2" id="bAch"><i class="ic">🎖</i>実績</button><button class="btn sub2" id="bStat"><i class="ic">📊</i>Lv<span id="lvTxt">1</span><i id="lvDot" class="hidden">●</i></button></div>
     <div class="namebox"><span class="nmlbl">乗客名</span> <button class="btn sub2" id="bName" title="名前ガチャ"><span id="nameShow">-</span> 🎲</button><input id="nameIn" type="hidden"><button class="btn sub2" id="bNews" title="お知らせ" style="width:auto;margin:0;padding:6px 10px;position:relative">📰<i id="newsDot" class="hidden"></i></button><button class="btn sub2" id="bSnd" style="width:auto;margin:0;padding:6px 10px">🔊</button><button class="btn sub2 fs-btn" id="bFs" style="width:auto;margin:0;padding:6px 10px">⛶ 全画面</button></div>
@@ -1160,7 +1172,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
 <script>
 if (!window.THREE) document.write('<script src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');
 </script>
-<script>window.SW_VER="20261124022904"</script><script src="logic.js?v=20261124022904"></script>
-<script src="game.js?v=20261124022904"></script>
+<script>window.SW_VER="20261201065356"</script><script src="logic.js?v=20261201065356"></script>
+<script src="game.js?v=20261201065356"></script>
 </body>
 </html>
