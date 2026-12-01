@@ -162,7 +162,7 @@
     { key: 'eye', name: '観察力', icon: '👀', desc: '降りる合図がカードに出る（2 で荷物・4 で掲示板・6 で時計）・メガネが長持ち・あやしい人に気づきやすい' },
   ];
   const EYE_PACK = 2, EYE_LOOK = 4, EYE_WATCH = 6; // 観察力いくつで、カードに 🎒 荷物・🪧 掲示板・⌚ 時計 が出るか（2026-11-21）
-  const STAT_MAX = 10, STAT_CAP_TOTAL = 30, STAT_CAP_FAIR = 20; // 合計の上限（ランキング・オンラインは 20）
+  const STAT_MAX = 10, STAT_CAP_TOTAL = 60, STAT_CAP_FAIR = 20; // 合計の上限。ランキングのあるモード・オンラインは 20。ほか（ストーリー・イベント・終点なしなど）は全部 10 まで（2026-12-01・本人／アンケート：前は 30）
   function normStats(st) { const o = {}; for (const d of STATS) o[d.key] = clamp(Math.floor(+(st && st[d.key]) || 0), 0, STAT_MAX); return o; }
   function statSum(st) { let n = 0; for (const d of STATS) n += (st && st[d.key]) || 0; return n; }
   // 合計が上限をこえていたら、大きいものから 1 ずつ減らす

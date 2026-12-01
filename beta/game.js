@@ -2708,6 +2708,7 @@
     for (const [, H] of humans) disposeHuman(H); humans.clear();
     for (const [, m] of itemMeshes) scene.remove(m); itemMeshes.clear();
   }
+  let shownFairTip = false; // ランキングで能力値が 20 までになる知らせ（1 回だけ）
   function startGame(mode, resume) {
     // 一人プレイの途中保存（オンラインに飛んだとき）があれば、新しく始める前に確かめる
     if (!resume && loadSave() && !confirm('保存してある続き（' + loadSave().desc + '）は消えます。新しく始めますか？')) return;
@@ -2733,7 +2734,7 @@
     const mikiwame = mode === 'mikiwame'; // 見極め線：しぐさだけで降りる人を読む（カード・悪者・落とし物・スキルなし）
     const ruleTest = mode.startsWith('ruletest:') ? SW.DAILY_RULES.find((r) => r.key === mode.slice(9)) : null; // ルールのお試し（開発者用・ランキングなし）
     const rule = mode === 'daily' ? SW.dailyRule(todayKey()) : ruleTest; // 今日のダイヤの特別ルール
-    G = resume ? SW.loadGame(resume.d) : SW.create({ story: storyId || undefined, seed, mode: bossTest || bossRush ? 'endless' : practice || ruleTest || mikiwame || mode === 'ranked' || mode === 'classic' ? 'normal' : mode, classic: mode === 'classic', bossTest, bossRush, practice, mikiwame, rules: rule ? [rule.key] : [], bal2: BAL2, loop: loopSel ? { day: todayKey() } : null, seatGuide: guideTest || (mode === 'normal' && !storyId && !rookieSel && !(profile.plays || 0)), ease: (mode === 'normal' || mode === 'daily') && !storyId && !rookieSel && (profile.earlyFail || 0) >= 2, newbie: (mode === 'normal' || mode === 'daily') && !storyId && !resume && (profile.plays || 0) < 10, tells: (profile.plays || 0) < 3 || guideTest, stats: profile.st, statCap: mode === 'normal' || mode === 'classic' || mode === 'daily' || mode === 'hard' || mode === 'jiji' || mode === 'mikiwame' || mode === 'ranked' ? SW.STAT_CAP_FAIR : SW.STAT_CAP_TOTAL });
+    G = resume ? SW.loadGame(resume.d) : SW.create({ story: storyId || undefined, seed, mode: bossTest || bossRush ? 'endless' : practice || ruleTest || mikiwame || mode === 'ranked' || mode === 'classic' ? 'normal' : mode, classic: mode === 'classic', bossTest, bossRush, practice, mikiwame, rules: rule ? [rule.key] : [], bal2: BAL2, loop: loopSel ? { day: todayKey() } : null, seatGuide: guideTest || (mode === 'normal' && !storyId && !rookieSel && !(profile.plays || 0)), ease: (mode === 'normal' || mode === 'daily') && !storyId && !rookieSel && (profile.earlyFail || 0) >= 2, newbie: (mode === 'normal' || mode === 'daily') && !storyId && !resume && (profile.plays || 0) < 10, tells: (profile.plays || 0) < 3 || guideTest, stats: profile.st, statCap: !storyId && (mode === 'normal' || mode === 'classic' || mode === 'daily' || mode === 'hard' || mode === 'jiji' || mode === 'mikiwame' || mode === 'ranked' )? SW.STAT_CAP_FAIR : SW.STAT_CAP_TOTAL });
     if (bossTest && !resume) { // 🧪 ボス駅テスト：最初の駅の分を早送りして、ボス駅に着く 5 秒前から（2026-11-17・本人）。予告（着く 9 秒前）の知らせは残す
       const T = SW.C.T_TRAVEL;
       for (let i = 0; i < 30 * 120 && !(G.phase === 'travel' && G.phaseT >= T - 5); i++) { SW.update(G, 1 / 30, {}); if (!(G.phase === 'travel' && G.phaseT > T - 10)) G.events.length = 0; }
@@ -2770,6 +2771,7 @@
     if (resume) { addToast('▶ 続きから再開：' + resume.desc, 'good'); showAnn(G.ann); return; }
     if (G.rookie && !rookieSel && !profile.rookieOff) setTimeout(() => { if (G && G.rookie && state === 'play') addToast('すぐ本番にしたいときは、一時停止の「🚃 本番にする」から', 'info'); }, 4000);
     if (G.rookie) addToast(rookieSel ? '🔰 見習い乗車：体力がへりにくい・最初のボス駅はおそめ（ランキングには載りません）' : '🔰 見習い乗車（' + ((profile.plays || 0) + 1) + '/' + ROOKIE_N + '回目）：体力がへりにくい（ランキングには載りません）', 'good');
+    if (!resume && G.player.st && SW.statSum(profile.st || {}) > SW.STAT_CAP_FAIR && SW.statSum(G.player.st) === SW.STAT_CAP_FAIR && !shownFairTip) { shownFairTip = true; addToast('🏆 ランキングのあるモードなので、能力値は合計 ' + SW.STAT_CAP_FAIR + ' まで効きます（ストーリー・イベントでは全部効く）', 'info'); }
     if (rule) { addToast('📅 今日のルール「' + rule.icon + ' ' + rule.name + '」：' + rule.desc, 'warn'); track('今日のルール：' + rule.name + '：出発'); }
     document.body.classList.toggle('nosk', mikiwame);
     if (mikiwame) addToast('👀 見極め線：様子のカードはなし。しぐさだけで降りる人を読もう。座れたら次の駅で席を譲って、また読む', 'good');
@@ -3577,8 +3579,8 @@
     const L = myLevel(), st = myStats(), free = freePoints();
     $('stLv').textContent = 'Lv.' + L.lv;
     $('stXp').style.width = (L.into / L.need * 100).toFixed(1) + '%';
-    $('stXpTxt').textContent = '経験値 ' + L.into + ' / ' + L.need + '　レベルが上がるごとに 1 ポイント（最大 ' + SW.STAT_CAP_TOTAL + '）';
-    $('stFree').textContent = (free > 0 ? '🎁 のこり ' + free + ' ポイント' : '合計 ' + SW.statSum(st)) + '　※ランキング・オンラインは合計 ' + SW.STAT_CAP_FAIR + ' まで';
+    $('stXpTxt').textContent = '経験値 ' + L.into + ' / ' + L.need + '　レベルが上がるごとに 1 ポイント（最大 ' + SW.STAT_CAP_TOTAL + '・全部 10 まで）';
+    $('stFree').textContent = (free > 0 ? '🎁 のこり ' + free + ' ポイント' : '合計 ' + SW.statSum(st)) + '　※🏆 ランキングのあるモード（たちっぱ線・今日のダイヤなど）とオンラインは合計 ' + SW.STAT_CAP_FAIR + ' まで。📖 ストーリー・🎉 イベント・♾ 終点なしなどは全部効く';
     const sel = SW.STATS.find((d) => d.key === statSel) || SW.STATS[0];
     $('stDesc').textContent = sel.icon + ' ' + sel.name + '：' + sel.desc;
     $('stList').innerHTML = SW.STATS.map((d) => `<div class="strow${d === sel ? ' sel' : ''}" data-s="${d.key}"><span>${d.icon} ${d.name}</span><button data-k="${d.key}" data-d="-1" ${st[d.key] <= 0 ? 'disabled' : ''}>−</button><b>${st[d.key]}</b><button data-k="${d.key}" data-d="1" ${st[d.key] >= SW.STAT_MAX || free <= 0 ? 'disabled' : ''}>＋</button></div>`).join('');
