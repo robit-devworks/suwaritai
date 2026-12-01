@@ -141,7 +141,7 @@
 
   const SKILLS = [
     { key: 'glasses', name: '見極めメガネ', icon: '👓', cost: 25, dur: 30, desc: '乗客があと何駅で降りるか見える（30秒）' },
-    { key: 'drink', name: 'エナドリ', icon: '🥤', cost: 20, desc: '体力+35。飲むたびに値上がり' },
+    { key: 'drink', name: 'エナドリ', icon: '🥤', cost: 20, desc: '体力+35。飲むたびに値段が倍・飲んだら 30 秒休み' },
     { key: 'brainwash', name: '洗脳ビーム', icon: '🌀', cost: 50, karma: 10, desc: '座っている人を狙って発射。急用を思い出して席を立つ（カルマ+10）' },
     { key: 'force', name: '強制どかし', icon: '💪', cost: 10, karma: 22, desc: '目の前の座っている人をどかして座る（カルマ+22）。強い人には反撃される' },
     { key: 'legs', name: '鉄の脚', icon: '🦵', cost: 35, dur: 40, desc: '立っていても体力が減らない＆揺れに強い（40秒）' },
@@ -162,7 +162,7 @@
     { key: 'eye', name: '観察力', icon: '👀', desc: '降りる合図がカードに出る（2 で荷物・4 で掲示板・6 で時計）・メガネが長持ち・あやしい人に気づきやすい' },
   ];
   const EYE_PACK = 2, EYE_LOOK = 4, EYE_WATCH = 6; // 観察力いくつで、カードに 🎒 荷物・🪧 掲示板・⌚ 時計 が出るか（2026-11-21）
-  const STAT_MAX = 10, STAT_CAP_TOTAL = 30, STAT_CAP_FAIR = 20; // 合計の上限（ランキング・オンラインは 20）
+  const STAT_MAX = 10, STAT_CAP_TOTAL = 60, STAT_CAP_FAIR = 20; // 合計の上限。ランキングのあるモード・オンラインは 20。ほか（ストーリー・イベント・終点なしなど）は全部 10 まで（2026-12-01・本人／アンケート：前は 30）
   function normStats(st) { const o = {}; for (const d of STATS) o[d.key] = clamp(Math.floor(+(st && st[d.key]) || 0), 0, STAT_MAX); return o; }
   function statSum(st) { let n = 0; for (const d of STATS) n += (st && st[d.key]) || 0; return n; }
   // 合計が上限をこえていたら、大きいものから 1 ずつ減らす
@@ -172,7 +172,7 @@
     return o;
   }
   // レベル：経験値の表（lv → lv+1 に必要な経験値）
-  function xpNeed(lv) { return 60 + 20 * lv; }
+  function xpNeed(lv) { return lv <= 30 ? 60 + 20 * lv : 400; } // Lv31 からは 1 レベル 400 で平ら（2026-12-01・本人：上限を 60 にしたら長すぎた。Lv30 までは前と同じ）
   function levelOf(xp) { let lv = 1, x = xp || 0; while (x >= xpNeed(lv) && lv < 99) { x -= xpNeed(lv); lv++; } return { lv, into: x, need: xpNeed(lv) }; }
   function statPoints(lv) { return Math.min(STAT_CAP_TOTAL, Math.max(0, lv - 1)); }
   function xpGain(g) { const sc = finalScore(g), res = g.multi ? (g.pi >= 0 ? g.players[g.pi].result : null) : g.result; return Math.round(sc.total / 10) + g.stats.stations * 3 + (res && res.cause === 'clear' ? 30 : 0); }
@@ -272,7 +272,7 @@
     return {
       x, z, yaw: Math.PI / 2, pitch: 0, seat: -1, stamina: C.MAX_STAMINA, karma: 0, toku: 0, earned: 0, good: 0,
       combo: 0, lastDeedT: -999, carrying: null, lastBraceT: -99, braceHeld: false, punchCD: 0, hitFlash: 0,
-      fakeSleep: false, mode: null, modeT: 0, buffs: {}, nav: -1, drinkCount: 0, confessCD: 0, stagger: 0, punchAnim: 0,
+      fakeSleep: false, mode: null, modeT: 0, buffs: {}, nav: -1, drinkCount: 0, drinkCD: 0, confessCD: 0, stagger: 0, punchAnim: 0,
       ignoreT: 0, sitT: 0, st: normStats(null), mind: 100,
     };
   }
@@ -286,6 +286,38 @@
       standTime: 0, sitTime: 0, stations: 0, sos: 0, deeds: 0, skillsUsed: 0, bestDeed: null,
       suriKO: 0, falseAccuse: 0, fakerExposed: 0, fooled: 0, dashBlock: 0, hush: 0, hogAsk: 0, henchKO: 0, emperorKO: 0, brawlKO: 0, bagThrow: 0, speakerKO: 0, warns: 0, wrongWarn: 0,
     };
+  }
+  // 📖 ストーリーモード（2026-12-01・本人：製品版に向けて。☆1〜☆3 で評価、☆1 でも次へ進める）
+  //   1 ステージは短く（3〜4 駅）、1 ステージに 1 つのテーマ。☆1：クリア（倒れずに着く）・☆2：お題・☆3：目標スコア（クリアしたときだけ数える）
+  const STORY = [
+    { id: 1, name: '月曜の朝', icon: '🌅', len: 3, villains: [], noChikan: true,
+      intro: '月曜の朝。今日こそ座って会社まで行きたい…', how: '降りそうな人（様子のカード）の前に立って、空いたら座ろう',
+      odai: { key: 'sits', n: 2, label: '2 回座る' }, score: 550 },
+    { id: 2, name: 'スリにご用心', icon: '👛', len: 4, villains: ['suri'], noChikan: true,
+      intro: '「最近この路線、スリが出るらしいよ」…となりの人のひそひそ声', how: '人のかばんに手をのばす人がいたら、照準を合わせてパンチ（何もしていない人を殴ると冤罪）',
+      odai: { key: 'suriKO', n: 1, label: 'スリを撃退する' }, score: 650 },
+    { id: 3, name: '動物園前', icon: '🐒', len: 4, villains: [], noChikan: true, boss: { 3: 'zoo' },
+      intro: '今日は動物園の前を通る。…なんだか、獣くさい', how: '3 駅目で動物が乗ってくる。照準を合わせて「シッシッ」と追い払おう',
+      odai: { key: 'bossClear', n: 1, label: 'ボス駅（動物園前）をクリア' }, score: 650 },
+  ];
+  // 🎉 期間限定のイベントステージ（2026-12-01・本人：年末年始）。ストーリーと同じしくみ（☆・お題）。順番に開くのではなく、期間中はいつでも遊べる（期間は game.js で見る）
+  //   boost：乗ってくる人の種類を増やす・heavy：重い荷物の人の割合・tod：窓の外の時間帯（game.js）
+  const STORY_EV = [
+    { id: 101, name: '忘年会の終電', icon: '🍻', len: 4, villains: [], noChikan: true, boss: { 3: 'shuden' }, boost: { drunk: 14, salaryman: 10 }, tod: 'night', from: '12-01', to: '12-31',
+      intro: '12 月、忘年会シーズン。終電は酔っぱらいでいっぱい…', how: '3 駅目は「終電の飲み屋街」。酔っぱらいにからまれる前に声をかけよう',
+      odai: { key: 'bossClear', n: 1, label: '終電の飲み屋街をクリア' }, score: 650 },
+    { id: 102, name: '帰省ラッシュ', icon: '🧳', len: 4, villains: ['pack'], noChikan: true, boost: { tourist: 30, mother: 4, elderly: 4 }, heavy: 0.75, from: '12-25', to: '01-05',
+      intro: '年末の帰省ラッシュ。車内はスーツケースだらけ…', how: '座れたら、前に立った人の重い荷物を持ってあげよう。降りるときに返すと徳',
+      odai: { key: 'bagHelp', n: 1, label: '重い荷物を持ってあげて、返す' }, score: 600 },
+    { id: 103, name: '初詣電車', icon: '⛩', len: 4, villains: [], noChikan: true, boss: { 3: 'hatsumode' }, boost: { elderly: 6, mother: 3, tourist: 6 }, tod: 'morning', from: '01-01', to: '01-07',
+      intro: 'あけましておめでとう。初詣に向かう人で、電車は大混雑！', how: '3 駅目は「初詣の神社前」。晴れ着の人で超満員。体力を 40 以上残して耐えろ',
+      odai: { key: 'bossClear', n: 1, label: '初詣の神社前で体力 40 以上残す' }, score: 650 },
+  ];
+  const storyDef = (id) => STORY.find((x) => x.id === id) || STORY_EV.find((x) => x.id === id) || null;
+  function storyStars(g) { // { clear, odai, score, n }（n：☆の数。クリアしていなければ 0）
+    const S = g.story && storyDef(g.story); if (!S) return null;
+    const clear = !!(g.result && g.result.cause === 'clear'), odai = (g.stats[S.odai.key] || 0) >= S.odai.n, sc = finalScore(g).total >= S.score;
+    return { clear, odai, score: sc, n: clear ? 1 + (odai ? 1 : 0) + (sc ? 1 : 0) : 0 };
   }
   function create(opts) {
     opts = opts || {};
@@ -313,7 +345,7 @@
     }
     // 悪者：どの種類が出るか（ふつうはスリ＋日がわりのゲスト 1 種類。地獄・終点なしは全部）
     g.vr = rng((seed ^ 0x5eed5eed) >>> 0);
-    const GUESTS = ['hog', 'faker', 'dasher', 'caller', 'tuber', 'leak', 'pack', 'bento', 'preach', 'door'];
+    const GUESTS = ['hog', 'faker', 'dasher', 'caller', 'tuber', 'leak', 'pack', 'bento', 'preach', 'door', 'stare', 'irritate', 'grumble']; // stare・irritate・grumble：心を削る悪者（2026-12-01・本人：精神で倒れることがなかった）
     g.tutorial = mode === 'tutorial';
     if (g.tutorial) { g.nextChikanCheck = 1e9; g.nextItemCheck = 1e9; }
     g.villainKinds = g.jiji || g.tutorial ? [] : ['suri'].concat(GUESTS); // 全部の悪者がランダムに出る（同時に 2 人まで）
@@ -346,7 +378,10 @@
     g.readOn = !!(g.mikiwame || (!g.multi && !g.bossRush && !g.bossTest && !g.tutorial && !g.classic) || (g.multi && g.loop)); // 環状線も（2026-11-16・本人）
     if (g.readOn && g.multi) g.players.forEach((P) => { for (const k of ['mkSits', 'mkHits', 'mkCombo', 'mkBest', 'mkGive']) P.stats[k] = P.stats[k] || 0; });
     if (g.readOn) { g.mkFree = g.mkFree || []; for (const k of ['mkSits', 'mkHits', 'mkCombo', 'mkBest', 'mkGive']) g.stats[k] = g.stats[k] || 0; }
+    const SS = opts.story && storyDef(opts.story);
+    if (SS) { g.story = SS.id; g.storyLen = SS.len; g.villainKinds = SS.villains.slice(); g.noBoss = true; g.newbie = true; if (SS.noChikan) g.nextChikanCheck = 1e9; if (SS.boost) g.typeBoost = SS.boost; if (SS.heavy) g.heavyP = SS.heavy; }
     planBoss(g);
+    if (SS && SS.boss) g.bossAt = Object.assign({}, SS.boss);
     g.seenVillain = {};
     g.seats = buildSeats();
     g.slots = buildSlots(g.seats);
@@ -370,7 +405,7 @@
     bodies0.forEach((b, k) => { const d = DOORS[(k + r.int(0, 2)) % DOORS.length]; b.plat = true; b.seat = -1; b.x = d + r.range(-0.9, 0.9); b.z = sd * r.range(2.1, 2.9); b.yaw = sd > 0 ? 0 : Math.PI; b.pitch = 0; });
   }
 
-  function lastStation(g) { return g.endless ? 1e9 : g.online ? 7 : g.loop ? (g.loop.len || LOOP_N) : LINE.length - 1; }
+  function lastStation(g) { return g.storyLen ? g.storyLen : g.endless ? 1e9 : g.online ? 7 : g.loop ? (g.loop.len || LOOP_N) : LINE.length - 1; }
   function stationName(g, i) {
     if (g.bossAt && g.bossAt[i]) return BOSS[g.bossAt[i]].name;
     if (g.loop) return LINE[g.loop.ring[loopAt(g, i)]].name; // 環状線：12 駅目は乗った駅にもどる
@@ -442,6 +477,7 @@
     const boost = STATION_BOOST[st] || {};
     for (const k in boost) w[k] = (w[k] || 0) + boost[k];
     if (g.hard) { w.obachan *= 2; w.yankee *= 2; }
+    if (g.typeBoost) for (const k in g.typeBoost) w[k] = (w[k] || 0) + g.typeBoost[k]; // イベントステージ
     return weighted(r, w);
   }
   function pickDest(g, type, from) {
@@ -859,11 +895,13 @@
     if (pl.mode === 'brainwash' && ap && ap.state === 'seated' && apd < 6) return { act: 'brainwash', label: '洗脳ビーム発射', id: ap.id };
     if (pl.mode === 'force' && ap && ap.state === 'seated' && apd < 1.7 && pl.seat < 0) return { act: 'force', label: '無理やりどかす', id: ap.id };
     if (pl.seat >= 0) {
+      { const sp = seatPrompt(g, ap); if (sp && (sp.act === 'trip' || !priorityNear(g))) return sp; } // 足をかけるがいちばん先。ほかは席を譲るのあと
       // オンライン：お年寄りに変装したプレイヤー（見た目はお年寄り）。譲ると、あとで「プレイヤーだった！」
       if (g.multi && aimId >= PID) { const j = aimId - PID, T = g.players[j]; if (T && j !== g.pi && !T.out && !T.down && T.pl.buffs.disguise && T.pl.seat < 0 && dist2(T.pl.x, T.pl.z, pl.x, pl.z) < 2.2) return { act: 'giveP', label: 'お年寄りに席を譲る', id: aimId }; }
       const pr = priorityNear(g);
       if (pl.carrying && ap && ap !== pr && apd < 1.8 && ap.state !== 'ko' && !(WARN_ROLES[ap.role] && !ap.warned)) return { act: 'deliver', label: pl.carrying.name + 'を渡す', id: ap.id };
       if (pr) return { act: 'give', label: TYPES[pr.type].name === '???' ? '席を譲る（？）' : TYPES[pr.type].name + 'に席を譲る', id: pr.id };
+      { const sp = seatPrompt(g, ap); if (sp) return sp; }
       if (ap && ap.role === 'caller' && !ap.hushed && apd < 2.2) return { act: 'hush', label: '「電話は静かに…」と注意する', id: ap.id };
       { const wp = warnPrompt(g, ap, apd, true); if (wp) return wp; }
       { const wp = wrongWarnPrompt(g, ap, apd); if (wp) return wp; }
@@ -994,6 +1032,7 @@
     const pl = g.player, pr = g.prompt;
     if (!pr) return;
     const T = (p) => TYPES[p.type];
+    if (seatAct(g, pr)) return;
     switch (pr.act) {
       case 'sit': playerSit(g, g.seats[pr.id]); break;
       case 'stand': if (!g.mikiwame) playerStand(g); break;
@@ -1154,7 +1193,17 @@
           angerFight(g, p);
           break;
         }
-        const ok = { leak: ['あ、すみません…（音を下げる）', '音もれを注意した', 20], bento: ['あ…すみません（ふたを閉める）', '車内の弁当を注意した', 20], pack: ['あ、すみません（リュックを前に抱える）', 'リュックを前に抱えてもらった', 15], door: ['あ、すみません（奥に詰める）', 'ドア前の人に詰めてもらった', 15], preach: ['…ふん、最近の若いもんは', '説教おじさんを追いはらった', 25] }[p.role];
+        if (p.role === 'grumble') { // 2 人組：片方だけなら、しばらく静かになるだけ
+          const m = person(g, p.mate);
+          if (m && m.role === 'grumble' && !(m.quietT > 0) && m.state !== 'gone' && m.state !== 'exit') {
+            p.quietT = 8; p.expr = 'sad'; p.exprT = 3; bubble(g, p, 'あ…すみません', 1.8); bubble(g, m, 'え、なに？ でさぁ…', 1.8);
+            toast(g, '🗣 1 人は静かになった。もう 1 人も注意しないと、また始まる…', 'info'); g.stats.warns++; deed(g, 8, '愚痴を注意した');
+            break;
+          }
+          if (m && m.role === 'grumble') { m.role = null; m.warned = true; m.quietT = 0; m.expr = 'sad'; m.exprT = 3; bubble(g, m, '…行こっか', 1.8); }
+        }
+        if (p.role === 'irritate' && p.irrSrc) for (const q of g.people) if (q.irrFrom === p.id && q.role === 'irritate') { q.role = null; q.expr = 'none'; bubble(g, q, 'ふぅ…', 1.2); } // 元の人が落ち着くと、うつった人も落ち着く
+        const ok = { stare: ['あ、いえ…なんでもないです（目をそらす）', 'じっと見てくる人に声をかけた', 15], irritate: p.irrSrc ? ['…すみません（ため息をやめる）', 'イライラしている人を落ち着かせた', 20] : ['あ…すみません', 'イライラがうつった人を落ち着かせた', 8], grumble: ['…すみません、静かにします', '愚痴る 2 人組を静かにさせた', 30], leak: ['あ、すみません…（音を下げる）', '音もれを注意した', 20], bento: ['あ…すみません（ふたを閉める）', '車内の弁当を注意した', 20], pack: ['あ、すみません（リュックを前に抱える）', 'リュックを前に抱えてもらった', 15], door: ['あ、すみません（奥に詰める）', 'ドア前の人に詰めてもらった', 15], preach: ['…ふん、最近の若いもんは', '説教おじさんを追いはらった', 25] }[p.role];
         if (p.role === 'door') { p.state = 'walk'; p.tx = p.x + (p.x > 0 ? -1.2 : 1.2); p.tz = 0; p.then = 'stand'; }
         if (p.role === 'preach') { const [tx, tz] = aisleClamp(p.x + (p.x > g.player.x ? 3 : -3), 0); releaseSlot(g, p); p.state = 'walk'; p.tx = tx; p.tz = tz; p.then = 'stand'; }
         p.role = null; p.expr = 'sad'; p.exprT = 4; bubble(g, p, ok[0], 2.2);
@@ -1313,10 +1362,12 @@
       emit(g, { type: 'karma', amount: -25, text: '懺悔' });
     } else if (sk.key === 'drink') {
       if (pl.stamina >= C.MAX_STAMINA - 1) { toast(g, '体力は満タン', 'info'); return false; }
-      pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 35); pl.drinkCount++;
+      if (pl.drinkCD > 0) { toast(g, 'まだ飲めない（' + Math.ceil(pl.drinkCD) + '秒）', 'bad'); return false; }
+      pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 35); pl.drinkCount++; pl.drinkCD = DRINK_CD;
       emit(g, { type: 'sfx', name: 'drink' });
     } else {
       pl.buffs[sk.key] = sk.dur + (sk.key === 'glasses' ? 2 * ST(g, 'eye') : 0);
+      if (sk.key === 'disguise') toast(g, '👴 お年寄りに変装した！ 座っている優しそうな人（会社員・OL・学生など）のすぐ前に立つと、譲ってくれる…かも', 'good'); // 2026-12-01・本人：変装できているか分からなかった
     }
     pl.toku -= cost; g.stats.skillsUsed++; skillCount(g, sk.key);
     emit(g, { type: 'skill', key: sk.key });
@@ -1362,9 +1413,10 @@
     g.stats.disguiseSits = (g.stats.disguiseSits || 0) + 1;
     toast(g, '👴 変装で席をゆずってもらった', 'good');
   }
+  const DRINK_CD = 30; // エナドリを飲んだら 30 秒は飲めない
   function skillCost(g, idx) {
     const sk = SKILLS[idx];
-    const c = sk.key === 'drink' ? sk.cost + g.player.drinkCount * 10 : sk.cost;
+    const c = sk.key === 'drink' ? sk.cost * Math.pow(2, g.player.drinkCount) : sk.cost; // エナドリは飲むたびに倍（20→40→80…。2026-12-01・本人：後半は徳が余って飲み放題だった）
     return hasRule(g, 'half') ? Math.ceil(c / 2) : c; // スキル半額の日
   }
 
@@ -1383,8 +1435,128 @@
     }
     return best;
   }
+  // 🪑 座っているあいだにできること（2026-12-01・本人／アンケート「座った状態でできる行動を増やしてほしい」「色んな人と喋れる」）
+  //   ① 足をかける：前を走って通る悪者（逃げる泥棒・盗ったスリ・駆けこみの人）を転ばせる
+  //   ② 荷物を持ってあげる：前に立った人の重い荷物を預かる。その人が降りるときに返すと徳
+  //   ③ もたれかかってくる隣の人：✋で肩を貸す（徳）／👊で押し返す（カルマ・すっきり）
+  //   ④ 話しかけてくる隣の人（自分からは話しかけない：電車で知らない人に話しかけるのは迷惑なので）：おばちゃんのアメちゃん・観光客の道案内・お年寄りの昔話。降りる駅を教えてくれることも
+  //   一人用だけ（オンライン・見極め線・チュートリアルはなし）
+  const TALK = {
+    obachan: { say: 'アメちゃん食べる？', act: 'candy', label: '🍬 アメちゃんをもらう' },
+    tourist: { say: 'すみません、この電車 {st} に行きますか？', act: 'tell', label: '🗺「行きますよ」と教える' },
+    elderly: { say: '座れてよかったねぇ。わしが若いころはね…', act: 'listen', label: '👂 話を聞いてあげる' },
+  };
+  //   ⑤ 窓の外を見る：走っているあいだ、ときどき窓の外に景色（富士山・海など）。座っているときに見ると精神が回復、見た景色は集められる
+  const VIEWS = [
+    { k: 'fuji', icon: '🗻', name: '富士山', text: '富士山がくっきり見える…' },
+    { k: 'sea', icon: '🌊', name: '海', text: 'キラキラした海が広がっている' },
+    { k: 'sunset', icon: '🌇', name: '夕焼け', text: '街が夕焼けで真っ赤に染まっている' },
+    { k: 'sakura', icon: '🌸', name: '桜並木', text: '線路ぞいの桜が満開だ' },
+    { k: 'rainbow', icon: '🌈', name: '虹', text: '空に大きな虹がかかっている' },
+    { k: 'hanabi', icon: '🎆', name: '花火', text: '遠くで花火が上がった！', rare: true },
+  ];
+  function seatOn(g) { return !g.multi && !g.mikiwame && !g.tutorial; }
+  function mySeat(g) { const pl = g.player; return pl.seat >= 0 ? g.seats[pl.seat] : null; }
+  function seatNeighbor(g, seat, f) { return g.people.find((q) => q.state === 'seated' && q.seat >= 0 && q.seat !== seat.id && g.seats[q.seat].side === seat.side && Math.abs(g.seats[q.seat].x - seat.x) < 0.6 && (!f || f(q))); }
+  function seatFront(g, seat, f) { return g.people.find((q) => q.state === 'stand' && dist2(q.x, q.z, seat.x, seat.fz) < 0.81 && (!f || f(q))); }
+  function tripTarget(g) { // 足の届く所（席の前・1m）を走って通る悪者
+    const seat = mySeat(g); if (!seat) return null;
+    return g.people.find((q) => (q.state === 'walk' || q.state === 'exit') && dist2(q.x, q.z, seat.x, seat.fz) < 1.0 && !(q.stunned > 0)
+      && ((q.role === 'thief' && q.fleeing) || (q.role === 'suri' && q.loot && (q.caught || q.leaving)) || (q.role === 'dasher' && q.then === 'sit' && !q.tripped))) || null;
+  }
+  function doTrip(g, p) {
+    emit(g, { type: 'sfx', name: 'push' }); emit(g, { type: 'hit', id: p.id }); g.stats.trips = (g.stats.trips || 0) + 1;
+    if (p.role === 'dasher') { // 駆けこみの人は転ぶだけ（悪者だけど、倒すほどではない）
+      p.tripped = true; p.stunned = 1.6; p.expr = 'pain'; p.exprT = 1.5; bubble(g, p, 'うわっ！？', 1.5); deed(g, 15, '駆けこみの人を足で止めた'); return;
+    }
+    bubble(g, p, 'うわぁっ！？', 1.2); p.finHit = true; punchHit(g, p.id, 999, false); p.finHit = false; // 逃げる泥棒・スリは、転んでそのまま撃退
+    toast(g, '🦵 足をかけた！ 座ったまま撃退', 'good');
+  }
+  function seatLife(g, dt) {
+    const pl = g.player, seat = mySeat(g);
+    if (g.bag) { // ② 預かった荷物：持ち主が降りるとき（または自分が立ったとき）に返す
+      const o = person(g, g.bag.id);
+      if (!o || o.state === 'exit' || o.state === 'gone' || o.state === 'ko') { g.bag = null; if (o && o.state !== 'ko') { bubble(g, o, '荷物、ありがとうございました！', 2.2); o.expr = 'happy'; o.exprT = 3; } g.stats.bagHelp = (g.stats.bagHelp || 0) + 1; deed(g, 25, '預かった荷物を返した'); }
+      else if (!seat) { g.bag = null; bubble(g, o, 'あ、どうも…', 1.6); deed(g, 8, '荷物を返して立ち上がった'); }
+    }
+    if (g.seatEv) { // ③④ のイベント：時間切れ・自分が立ったら終わり
+      const e = g.seatEv, p = person(g, e.id);
+      e.t -= dt;
+      if (!seat || !p || p.state !== (e.k === 'lean' ? 'seated' : p.state) || e.t <= 0) {
+        if (p && seat && e.k === 'lean') { p.sleep = 0; bubble(g, p, 'あ…すみません', 1.6); }
+        g.seatEv = null;
+      } else if (e.k === 'lean') pl.mind = Math.max(0, pl.mind - 0.6 * dt); // 重い…
+    }
+    if (g.view) { g.view.t -= dt; if (g.view.t <= 0 || g.phase !== 'travel') g.view = null; }
+    if (!seat) { g.seatEvT = Math.max(g.seatEvT || 0, 10); return; }
+    if (g.phase === 'travel' && !g.view && g.phaseT > 3) { // ⑤ 窓の外の景色（座っているときだけ出る）
+      g.viewT = (g.viewT == null ? g.r.range(8, 20) : g.viewT) - dt;
+      if (g.viewT <= 0) {
+        g.viewT = g.r.range(35, 60);
+        const pool = VIEWS.filter((v) => !v.rare || g.r.chance(0.25)), v = g.r.pick(pool);
+        g.view = { k: v.k, t: 7 }; toast(g, v.icon + ' 窓の外に何か見える…', 'info');
+      }
+    }
+    // ② 前に立った人：ときどき重そうな荷物を持っている
+    for (const q of g.people) if (!q.frontSeen && q.state === 'stand' && dist2(q.x, q.z, seat.x, seat.fz) < 0.81) {
+      q.frontSeen = true;
+      if (!q.role && ['obachan', 'tourist', 'salaryman', 'ol', 'student', 'elderly', 'mother'].includes(q.type) && g.r.chance(g.heavyP || 0.3)) { q.heavy = true; q.heavyT = g.t; bubble(g, q, q.type === 'tourist' ? '（スーツケースが重い…）' : '（荷物が重い…）', 2.2); }
+    }
+    if (g.seatEv) return;
+    g.seatEvT = (g.seatEvT == null ? g.r.range(10, 16) : g.seatEvT) - dt;
+    if (g.seatEvT > 0) return;
+    g.seatEvT = g.r.range(14, 22);
+    const talker = seatNeighbor(g, seat, (q) => TALK[q.type] && !q.talked && !q.sleep) || seatFront(g, seat, (q) => TALK[q.type] && !q.talked);
+    const leaner = seatNeighbor(g, seat, (q) => !q.leaned && !q.role && (q.sleep > 0 || TYPES[q.type].sleepy >= 0.25));
+    const k = talker && leaner ? (g.r.chance(0.5) ? 'talk' : 'lean') : talker ? 'talk' : leaner ? 'lean' : null;
+    if (!k) { g.seatEvT = 6; return; }
+    if (k === 'lean') {
+      leaner.leaned = true; leaner.sleep = Math.max(1, leaner.sleep); g.seatEv = { k, id: leaner.id, t: 9 };
+      bubble(g, leaner, 'zzz…（もたれかかってくる）', 3); emit(g, { type: 'sfx', name: 'snore' });
+      toast(g, '😪 隣の人がもたれかかってきた… ✋ 肩を貸す ／ 👊 押し返す', 'info');
+    } else {
+      const T = TALK[talker.type]; talker.talked = true; g.seatEv = { k, id: talker.id, t: 9 };
+      bubble(g, talker, T.say.replace('{st}', stationName(g, Math.max(talker.dest || 0, g.station + 1))), 3.5);
+      toast(g, '💬 ' + TYPES[talker.type].name + 'に話しかけられた', 'info');
+    }
+  }
+  function seatPrompt(g, ap) { // 座っているときのボタン（足をかける・肩を貸す・話に答える・荷物を持つ）
+    if (!seatOn(g)) return null;
+    const seat = mySeat(g); if (!seat) return null;
+    const tp = tripTarget(g); if (tp) return { act: 'trip', label: '🦵 足をかける', id: tp.id };
+    const e = g.seatEv;
+    if (e && e.k === 'lean') return { act: 'shoulder', label: '😪 肩を貸す（👊で押し返す）', id: e.id };
+    if (e && e.k === 'talk') { const p = person(g, e.id); if (p && TALK[p.type]) return { act: TALK[p.type].act, label: TALK[p.type].label, id: p.id }; }
+    // 荷物のボタンは 8 秒だけ（ずっと出ると「立ち上がる」が押せない）
+    if (!g.bag) { const q = seatFront(g, seat, (q) => q.heavy && !q.bagDone && g.t - (q.heavyT || 0) < 8); if (q) return { act: 'bag', label: '🎒 荷物を持ってあげる', id: q.id }; }
+    if (g.view) return { act: 'view', label: '🪟 窓の外を見る', id: -1 };
+    return null;
+  }
+  function seatAct(g, pr) { // seatPrompt のボタンを押したとき（true：ここで処理した）
+    const pl = g.player, p = person(g, pr.id);
+    switch (pr.act) {
+      case 'trip': if (p) doTrip(g, p); return true;
+      case 'view': if (g.view) { const v = VIEWS.find((x) => x.k === g.view.k); g.view = null; pl.mind = Math.min(C.MAX_MIND, pl.mind + 12); pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 4); g.stats.views = (g.stats.views || 0) + 1; (g.stats.viewKeys = g.stats.viewKeys || []).includes(v.k) || g.stats.viewKeys.push(v.k); emit(g, { type: 'view', k: v.k, icon: v.icon, text: v.text }); } return true;
+      case 'shoulder': if (p) { g.seatEv = null; g.stats.shoulders = (g.stats.shoulders || 0) + 1; bubble(g, p, 'zzz…むにゃ…', 2); hurtMind(g, 3, '肩が重い'); deed(g, 20, '寝ている人に肩を貸した'); } return true;
+      case 'candy': if (p) { g.seatEv = null; bubble(g, p, 'はい、どうぞ〜♪', 2); pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 12); pl.mind = Math.min(C.MAX_MIND, pl.mind + 6); g.stats.candy = (g.stats.candy || 0) + 1; toast(g, '🍬 アメちゃんをもらった（体力+12）', 'good'); emit(g, { type: 'sfx', name: 'drink' }); } return true;
+      case 'tell': case 'listen': if (p) {
+        g.seatEv = null; g.stats.talks = (g.stats.talks || 0) + 1; p.told = true; p.expr = 'happy'; p.exprT = 3;
+        const st = stationName(g, Math.max(p.dest || 0, g.station + 1));
+        bubble(g, p, pr.act === 'tell' ? 'ありがとう！ 私は「' + st + '」で降ります' : '…というわけじゃ。わしは「' + st + '」で降りるよ', 3);
+        deed(g, pr.act === 'tell' ? 20 : 12, pr.act === 'tell' ? '観光客に道を教えた' : 'お年寄りの話を聞いてあげた');
+        if (pr.act === 'listen') pl.mind = Math.min(C.MAX_MIND, pl.mind + 8);
+      } return true;
+      case 'bag': if (p && !g.bag) { g.bag = { id: p.id }; p.bagDone = true; p.expr = 'happy'; p.exprT = 3; bubble(g, p, 'まぁ、すみません！ 助かります', 2.2); toast(g, '🎒 荷物を預かった。この人が降りるときに返そう', 'good'); } return true;
+    }
+    return false;
+  }
   function doPunch(g) {
     const pl = g.player;
+    if (pl.seat >= 0 && g.seatEv && g.seatEv.k === 'lean' && pl.punchCD <= 0) { // ③ 押し返す
+      const p = person(g, g.seatEv.id); g.seatEv = null; pl.punchCD = 0.5;
+      if (p) { p.sleep = 0; p.expr = 'surprised'; p.exprT = 2.5; bubble(g, p, 'んがっ！？ …す、すみません', 2); emit(g, { type: 'sfx', name: 'push' }); addKarma(g, 5, '寝ている人を押し返した'); pl.mind = Math.min(C.MAX_MIND, pl.mind + 8); g.stats.pushBack = (g.stats.pushBack || 0) + 1; }
+      return;
+    }
     if (pl.punchCD > 0 || pl.seat >= 0) return;
     pl.punchCD = 0.42; pl.punchAnim = 0.3;
     pl.stamina = Math.max(0.1, pl.stamina - 1);
@@ -1411,6 +1583,7 @@
   }
   // 🎯 落とし物を投げる（2026-11-13・本人）：パンチ長押しのため具合（pow 0〜1）で飛ぶ距離が 2〜7m。照準の向きへ飛んで、途中の人（悪者・乗客・ほかのプレイヤー）に当たる
   //   悪者はパンチ 1 発分（入れ歯は 3 発分・謎の巻物は 5 発分）、ふつうの乗客はカルマ（殴ったときと同じ）、座っているプレイヤーには効かない。当たった・落ちた所に落とし物が残る（また拾って届けられる）
+  //   2026-12-01 から：悪者（絡み屋・泥棒・スリ・乱暴者・帝王と子分）に当てたら種類に限らず一撃。落とし物はこわれる。魔王は THROW_POW のまま
   const THROW_MIN = 2, THROW_MAX = 7, THROW_POW = { teeth: 3, scroll: 5 };
   function throwRange(pow) { return THROW_MIN + (THROW_MAX - THROW_MIN) * clamp(pow || 0, 0, 1); }
   function throwTarget(g, R) { // 照準の向き（横から見た線）に沿って、いちばん手前の人
@@ -1423,6 +1596,13 @@
     if (g.multi) g.players.forEach((P, j) => { if (j !== g.pi && !P.out && !P.down) chk(PID + j, P.pl.x, P.pl.z, (P.pl.seat >= 0 ? C.EYE_SIT : C.EYE_STAND) + 0.02); });
     return { id: best, t: bt, head: !!bh };
   }
+  function throwFoe(g, p) { // 投げて一撃で倒せる悪者（魔王はのぞく）
+    const ch = g.chikan;
+    if (ch && p.id === ch.chikanId) return ch.stage === 'active' || ch.stage === 'fight' || ch.stage === 'reported';
+    if (p.state === 'ko' || p.maouGang && p.role === 'emperor') return false;
+    if (p.role === 'emperor' && gangOf(g, p.id).some((q) => q.role === 'hench')) return false; // 子分がいるうちは届かない（パンチと同じ）
+    return p.role === 'thief' || (p.role === 'suri' && !!p.loot) || !!p.brute;
+  }
   function doThrow(g, pow) {
     const pl = g.player, it = pl.carrying;
     if (!it || pl.punchCD > 0 || pl.seat >= 0) return;
@@ -1432,8 +1612,17 @@
     const d = hit.id >= 0 ? Math.max(0.3, hit.t - 0.25) : R;
     [it.x, it.z] = aisleClamp(pl.x + fx * d, pl.z + fz * d);
     it.taken = false; it.t0 = g.t; it.noticed = true; it.dropT = g.t; it.dropBy = g.pi; it.fly = 0.12 + d * 0.06; // fly：見た目で飛んでいる秒数
-    g.items.push(it);
     g.stats.throws = (g.stats.throws || 0) + 1;
+    // 💥 悪者に当てたら、落とし物の種類に限らず一撃（2026-12-01・本人：投げる人がいなかった）。落とし物はこわれて消える（拾って投げ放題にしない）。魔王は今までどおり
+    const fp = hit.id >= 0 && hit.id < PID ? person(g, hit.id) : null;
+    if (fp && throwFoe(g, fp)) {
+      g.stats.throwKO = (g.stats.throwKO || 0) + 1;
+      emit(g, { type: 'sfx', name: 'hit' }); if (hit.head) emit(g, { type: 'crit' });
+      fp.finHit = true; punchHit(g, fp.id, 999, true); fp.finHit = false;
+      toast(g, '💥 ' + (hit.head ? 'ヘッドショット！ ' : '') + '投げて一撃！（' + it.name + 'はこわれた）', 'good');
+      return;
+    }
+    g.items.push(it);
     const pw0 = THROW_POW[it.key] || 1; // 何発分か：ふつうは 1、まれな入れ歯 3・とてもまれな謎の巻物 5（2026-11-13・本人と決めた）
     const pw = hit.head ? Math.ceil(pw0 * 1.5) : pw0; // 頭に当てたら 1.5 倍（切り上げ：1→2・3→5・5→8）
     if (hit.id >= 0) {
@@ -1600,7 +1789,7 @@
     if (input.gesture) doGesture(g, input.gesture);
     if (pl.ganimT) pl.ganimT = Math.max(0, pl.ganimT - dt);
     if (pl.gpack && (pl.seat < 0 || g.t > pl.gpack)) pl.gpack = 0;
-    pl.hitFlash = Math.max(0, pl.hitFlash - dt); pl.confessCD = Math.max(0, pl.confessCD - dt); pl.stagger = Math.max(0, pl.stagger - dt); if (pl.parryT > 0) pl.parryT -= dt; if (pl.finT > 0) pl.finT -= dt;
+    pl.hitFlash = Math.max(0, pl.hitFlash - dt); pl.confessCD = Math.max(0, pl.confessCD - dt); if (pl.drinkCD > 0) pl.drinkCD = Math.max(0, pl.drinkCD - dt); pl.stagger = Math.max(0, pl.stagger - dt); if (pl.parryT > 0) pl.parryT -= dt; if (pl.finT > 0) pl.finT -= dt;
     for (const k in pl.buffs) { pl.buffs[k] -= dt; if (pl.buffs[k] <= 0) { delete pl.buffs[k]; toast(g, (SKILLS.find(s => s.key === k) || {}).name + 'の効果が切れた', 'info'); } }
     if (pl.buffs.disguise && pl.seat < 0) disguiseStep(g, dt);
     if (pl.buffs.transfer) { // 乗換案内：座ったら終わり。案内した人が席を立ったら、あと 8 秒だけ光らせる
@@ -1620,6 +1809,7 @@
     else if (pl.seat < 0) moving = movePlayer(g, pl, input, dt);
     pl.moving = moving;
 
+    if (seatOn(g)) seatLife(g, dt); // 🪑 座っているあいだのこと
     // 体力
     if (pl.seat >= 0) {
       const regen = g.mikiwame ? MK_REGEN : (g.classic ? 1.3 : C.SIT_REGEN) * (pl.fakeSleep ? 1.35 : 1) * (1 + 0.03 * ST(g, 'hp')); // 見極め線は座ると一気に回復
@@ -1687,7 +1877,7 @@
 
   // 立っているプレイヤーの移動（混雑で遅くなる・人に押される）。動いたら true
   const BUMP_R = 0.3; // 立っている人とぶつかる距離（2026-12-01・アンケート：立っている人の当たり判定がきつい・ぶつかりやすすぎる。前は 0.42）
-  const SHOVE_MIND = 2; // 押しのけた人 1 人ごとに精神 -2（同じ人は 2.5 秒あける）
+  const SHOVE_MIND = 0; // 押しのけても精神は減らない（2026-12-01・本人／アンケート「ぶつかりやすすぎる」など。前は 1 人ごとに -2）
   function movePlayer(g, pl, input, dt) {
     let moving = false, mvDir = null;
       let mx = input.mx || 0, mz = input.mz || 0;
@@ -2516,6 +2706,7 @@
     senkyo: { tier: 1, name: '選挙事務所前', kind: 'cand', n: [3, 3], msg: '候補者が車内で演説を始める…' },
     yuen: { tier: 1, name: '遊園地前', kind: 'balloon', n: [3, 3], msg: '風船を持った子どもたち。割れるとびっくり' },
     furyo: { tier: 2, name: '不良高校前', kind: 'yanki', n: [3, 3], msg: 'ヤンキーが大勢乗ってくる。床に座りこむ・客にからむ' },
+    hatsumode: { tier: 2, off: true, ev: true, name: '初詣の神社前', kind: 'yukata', n: [11, 13], survive: true, msg: '晴れ着の人で超満員！ 次の駅まで体力を 40 以上残して耐えろ' }, // 🎉 イベント（初詣電車）だけ
     hanabi: { tier: 2, name: '花火大会前', kind: 'yukata', n: [11, 13], survive: true, msg: '浴衣の人で超満員！ 次の駅まで体力を 40 以上残して耐えろ' },
     keiba: { tier: 2, name: '競馬場前', kind: 'keiba', n: [3, 3], msg: '馬券が外れた人たちが八つ当たり…' },
     ninja: { tier: 2, name: '忍者の里', kind: 'ninja', n: [3, 3], msg: 'ふつうの乗客にまぎれた忍者を見破れ（人まちがいに注意）' },
@@ -2730,13 +2921,17 @@
     bento: '⚠ においのきつい弁当を食べている人がいる…離れるか、注意するか',
     preach: '⚠ 説教したそうなおじさんが乗ってきた…目が合うと長いぞ',
     door: '⚠ ドアの前から動かない人がいる。乗り降りのじゃま',
+    stare: '⚠ なんだか、じっとこっちを見てくる人がいる…目を合わせると心がすり減る',
+    irritate: '⚠ 舌打ちばかりしている人が乗ってきた…イライラはまわりにうつる',
+    grumble: '⚠ 会社の愚痴を大声で話す 2 人組が乗ってきた（2 人とも注意しないと止まらない）',
   };
-  const WARN_ROLES = { leak: 1, pack: 1, bento: 1, preach: 1, door: 1 };
+  const WARN_ROLES = { leak: 1, pack: 1, bento: 1, preach: 1, door: 1, stare: 1, irritate: 1, grumble: 1 };
   function capDest(g, d) { return Math.min(d, lastStation(g)); }
   function villainCount(g) {
     let n = g.chikan ? 1 : 0;
     for (const p of g.people) {
       if (p.state === 'gone' || p.state === 'exit' || p.state === 'ko') continue;
+      if ((p.role === 'irritate' && !p.irrSrc) || (p.role === 'grumble' && p.mate != null && p.mate < p.id)) continue; // うつった人・2 人組の 2 人目は数えない
       if (p.role === 'thief' || p.role === 'suri' || p.role === 'hog' || p.role === 'caller' || WARN_ROLES[p.role]) n++;
       else if (p.role === 'dasher' && p.state !== 'seated') n++;
       else if (p.fake && p.role !== 'faked') n++;
@@ -2755,11 +2950,12 @@
       put([{ at: 0, type: 'emperor', v: 'emperor' }, { at: 0, type: 'henchman', v: 'hench' }, { at: 0, type: 'henchman', v: 'hench' }]);
       return;
     }
-    if (active >= 2 || !vr.chance(g.hard ? 0.5 : 0.35)) return;
+    if (active >= 2 || !(g.story && active === 0) && !vr.chance(g.hard ? 0.5 : 0.35)) return; // ストーリーは、悪者がいなければかならず乗ってくる（お題にできるように）
     const w = {}; for (const k of g.villainKinds) w[k] = k === 'suri' ? 2 : 1;
     const v = weighted(vr, w);
     if (v === 'tuber' && g.speaker && g.speaker.on && !g.speaker.broken) return;
-    const type = v === 'leak' ? vr.pick(['student', 'ol', 'salaryman', 'gamer']) : v === 'pack' ? vr.pick(['student', 'tourist', 'otaku']) : v === 'bento' ? vr.pick(['salaryman', 'obachan', 'otaku']) : v === 'preach' ? 'salaryman' : v === 'door' ? vr.pick(['salaryman', 'ol', 'gamer']) :
+    if (v === 'grumble') { const t = vr.pick(['salaryman', 'ol']); put([{ at: 0, type: t, v }, { at: 0, type: t, v }]); return; } // 愚痴る 2 人組はいっしょに乗ってくる
+    const type = v === 'stare' ? vr.pick(['salaryman', 'otaku', 'elderly']) : v === 'irritate' ? vr.pick(['salaryman', 'ol']) : v === 'leak' ? vr.pick(['student', 'ol', 'salaryman', 'gamer']) : v === 'pack' ? vr.pick(['student', 'tourist', 'otaku']) : v === 'bento' ? vr.pick(['salaryman', 'obachan', 'otaku']) : v === 'preach' ? 'salaryman' : v === 'door' ? vr.pick(['salaryman', 'ol', 'gamer']) :
       v === 'suri' ? vr.pick(['salaryman', 'student', 'ol']) : v === 'hog' ? vr.pick(['salaryman', 'yankee', 'obachan', 'otaku']) : v === 'faker' ? 'sick' : v === 'dasher' ? 'dasher' : v === 'tuber' ? vr.pick(['student', 'yankee']) : vr.pick(['salaryman', 'ol', 'obachan', 'yankee']);
     put([{ at: 0, type, v }]);
   }
@@ -2777,6 +2973,12 @@
     else if (v === 'leak') { p.look.costume = 'leak'; p.role = 'leak'; p.idle = 'phone'; p.scary = p.tough || r.chance(0.2); p.leakT = r.range(3, 6); p.dest = capDest(g, st + r.int(3, 5)); }
     else if (v === 'pack') { p.look.costume = 'pack'; p.role = 'pack'; p.wantSeat = false; p.look.bag = true; p.scary = p.tough || r.chance(0.2); p.bumpT = 0; p.dest = capDest(g, st + r.int(3, 5)); }
     else if (v === 'bento') { p.look.costume = 'bento'; p.role = 'bento'; p.idle = 'none'; p.scary = p.tough || r.chance(0.2); p.eatT = r.range(3, 6); p.dest = capDest(g, st + r.int(3, 5)); }
+    else if (v === 'stare') { p.role = 'stare'; p.wantSeat = r.chance(0.5); p.scary = r.chance(0.25); p.dest = capDest(g, st + r.int(3, 5)); p.stT = r.range(3, 6); }
+    else if (v === 'irritate') { p.role = 'irritate'; p.irrSrc = true; p.wantSeat = r.chance(0.5); p.scary = r.chance(0.35); p.tskT = r.range(2, 4); p.dest = capDest(g, st + r.int(3, 5)); }
+    else if (v === 'grumble') {
+      p.role = 'grumble'; p.wantSeat = false; p.scary = r.chance(0.2); p.grT = r.range(1, 3); p.quietT = 0; p.mate = null; p.dest = capDest(g, st + r.int(3, 5));
+      const m = g.people.find((q) => q !== p && q.role === 'grumble' && q.mate == null && q.state !== 'gone'); if (m) { p.mate = m.id; m.mate = p.id; p.dest = m.dest; }
+    }
     else if (v === 'preach') { p.role = 'preach'; p.wantSeat = false; p.scary = r.chance(0.45); p.prT = r.range(2, 4); p.speed *= 0.85; p.dest = capDest(g, st + r.int(3, 5)); }
     else if (v === 'door') { p.role = 'door'; p.wantSeat = false; p.doorX = nearestDoor(p.x); p.doorZ = r.chance(0.5) ? 0.95 : -0.95; p.dest = capDest(g, st + r.int(3, 6)); }
     else if (v === 'emperor') { p.role = 'emperor'; p.wantSeat = true; p.priOK = true; p.brute = { hp: 6, dmg: 18, guard: 0.4 }; p.dest = capDest(g, st + r.int(3, 5)); g.emperorId = p.id; p.menT = r.range(6, 10); }
@@ -2982,6 +3184,26 @@
       for (const q of g.people) if (q !== p && q.sleep === 0 && q.state !== 'ko' && dist2(q.x, q.z, p.x, p.z) < 2.5 && g.r.chance(0.3)) { q.expr = 'glare'; q.exprT = 2; }
     } else if (p.role === 'door') {
       if (p.state === 'stand' && dist2(p.x, p.z, p.doorX, p.doorZ) > 0.45) { releaseSlot(g, p); p.state = 'walk'; p.tx = p.doorX; p.tz = p.doorZ; p.then = 'stand'; }
+    } else if (p.role === 'stare') { // 👀 ずっとこっちを向いている
+      p.ry = Math.atan2(pl.x - p.x, pl.z - p.z); p.expr = 'glare'; p.exprT = 0.5;
+      p.stT -= dt; if (p.stT > 0) return; p.stT = g.r.range(5, 9); bubble(g, p, g.r.pick(['…', '（じーっ）', '…………']), 1.6);
+    } else if (p.role === 'irritate') { // 😤 舌打ち・ため息。元の人はまわりにイライラをうつす（3 人まで）
+      p.tskT -= dt; if (p.tskT > 0) return; p.tskT = g.r.range(3, 5);
+      p.expr = 'glare'; p.exprT = 2; bubble(g, p, g.r.pick(['チッ', 'はぁ〜〜…', 'チッ…遅っ', '（貧乏ゆすり）', 'あ〜もう…']), 1.5);
+      if (p.irrSrc && g.people.filter((q) => q.irrFrom === p.id && q.role === 'irritate').length < 3 && g.r.chance(0.4)) {
+        const q = g.people.find((q) => q !== p && !q.role && !q.priority && !q.fake && q.sleep === 0 && (q.state === 'stand' || q.state === 'seated') && dist2(q.x, q.z, p.x, p.z) < 4.8);
+        if (q) { q.role = 'irritate'; q.irrFrom = p.id; q.tskT = g.r.range(1, 3); q.warned = false; q.scary = false; bubble(g, q, '…チッ', 1.4); if (!g.irrToast) { g.irrToast = true; toast(g, '😤 イライラがまわりにうつった…', 'warn'); } }
+      }
+    } else if (p.role === 'grumble') { // 🗣 2 人で愚痴。片方だけ注意しても、相方がしゃべるとまた始まる
+      const m = person(g, p.mate);
+      if (m && m.state !== 'gone' && p.state === 'stand' && dist2(p.x, p.z, m.x, m.z) > 1.6 && !p.mateWalk) { releaseSlot(g, p); const [tx, tz] = aisleClamp(m.x + (p.x > m.x ? 0.55 : -0.55), m.z); p.state = 'walk'; p.tx = tx; p.tz = tz; p.then = 'stand'; p.mateWalk = true; }
+      if (p.quietT > 0) {
+        p.quietT -= dt; if (p.quietT > 0) return;
+        if (m && m.role === 'grumble' && !(m.quietT > 0)) { p.warned = false; bubble(g, p, 'でさぁ、聞いてよ…', 1.8); toast(g, '🗣 また愚痴が始まった…（2 人とも注意しないと止まらない）', 'warn'); }
+        return;
+      }
+      p.grT -= dt; if (p.grT > 0) return; p.grT = g.r.range(2.5, 4);
+      bubble(g, p, g.r.pick(['うちの部長がさぁ！！', 'ありえなくない!?', 'だから言ったじゃん！', 'もう辞めよっかな〜！！', 'ねぇ聞いてる!?']), 2);
     } else if (p.role === 'preach') {
       // 自分（プレイヤー）に近づいてきて、説教をはじめる
       p.prT -= dt; if (p.prT > 0) return; p.prT = g.r.range(1.5, 3);
@@ -2999,6 +3221,12 @@
       if (q.role === 'leak' && d < 2.5) hurtMind(g, 0.3 * dt, '');
       else if (q.role === 'bento' && d < 3) hurtMind(g, 0.35 * dt, '');
       else if (q.role === 'preach' && d < 1.7) hurtMind(g, 1.1 * dt, '');
+      else if (q.role === 'stare' && d < 49) { // 目を合わせているあいだだけ（照準の向きから 20° 以内）
+        const dl = Math.sqrt(d) || 1, c = ((q.x - pl.x) * -Math.sin(pl.yaw) + (q.z - pl.z) * -Math.cos(pl.yaw)) / dl;
+        if (c > 0.94) { hurtMind(g, 2.2 * dt, ''); if (!q.eyeMet) { q.eyeMet = true; toast(g, '👀 目が合った…じっとこっちを見てくる（見ていると心がすり減る）', 'warn'); } }
+      }
+      else if (q.role === 'irritate' && d < 4.8) hurtMind(g, (q.irrSrc ? 1.2 : 0.5) * dt, '');
+      else if (q.role === 'grumble' && d < 6 && !(q.quietT > 0)) hurtMind(g, 0.8 * dt, '');
       else if (q.role === 'pack' && d < 0.85 && pl.seat < 0) {
         q.bumpT = (q.bumpT || 0) - dt;
         if (q.bumpT <= 0) { q.bumpT = 3; pl.stamina = Math.max(0.1, pl.stamina - 3); pl.hitFlash = 0.25; hurtMind(g, 3, 'リュックがぶつかった'); emit(g, { type: 'sfx', name: 'block' }); }
@@ -3013,7 +3241,7 @@
     const pl = g.player;
     return g.people.find((q) => (q.role === 'leak' || q.role === 'bento' || (q.role === 'bx' && q.bxk === 'ninja' && !q.bxDone)) && q.state !== 'ko' && q.state !== 'gone' && q.state !== 'fight' && dist2(q.x, q.z, pl.x, pl.z) < 3.5) || null;
   }
-  const WARN_LABEL = { leak: '「音、もれてますよ」と注意する', bento: '「においが…」と注意する', pack: '「リュック、前に抱えてもらえますか」と頼む', door: '「奥に詰めてもらえますか」と頼む', preach: '「すみません、ひとりにしてください」と言う' };
+  const WARN_LABEL = { stare: '「…なにか用ですか？」と聞く', irritate: '「落ち着いてください…」と声をかける', grumble: '「声、大きいですよ」と注意する', leak: '「音、もれてますよ」と注意する', bento: '「においが…」と注意する', pack: '「リュック、前に抱えてもらえますか」と頼む', door: '「奥に詰めてもらえますか」と頼む', preach: '「すみません、ひとりにしてください」と言う' };
   function warnPrompt(g, ap, apd, seated) {
     if (!ap || ap.state === 'ko' || ap.state === 'fight' || ap.warned) return null;
     { const sp = saltPrompt(g, ap, apd); if (sp) return sp; }
@@ -3407,6 +3635,8 @@
     const out = [];
     const T = TYPES[p.type];
     if (p.possessed) out.push('👻 目がうつろ…何かに取りつかれている？');
+    if (p.told) out.push('🗣「' + stationName(g, Math.max(p.dest || 0, g.station + 1)) + '」で降りると言っていた');
+    if (p.heavy && !p.bagDone) out.push('🎒 荷物が重そう');
     if (p.role === 'bx' && !p.bxDone) { const X = BX[p.bxk]; if (!X.hidden || dist2(p.x, p.z, g.player.x, g.player.z) < 1.6) out.push(X.note); }
     const recentLooks = p.looks.filter(t => g.t - t < 30).length;
     const recentWatch = p.watches.filter(t => g.t - t < 30).length;
@@ -3431,6 +3661,9 @@
     if (p.role === 'pack') out.push('🎒 大きなリュックを背負ったまま');
     if (p.role === 'bento') out.push('🍱 においのきつい弁当を食べている');
     if (p.role === 'door') out.push('🚪 ドアの前から動かない');
+    if (p.role === 'stare') out.push('👀 じっとこっちを見ている…（目を合わせると心がすり減る）');
+    if (p.role === 'irritate') out.push(p.irrSrc ? '😤 舌打ちとため息が止まらない' : '😤 イライラがうつっている');
+    if (p.role === 'grumble') out.push(p.quietT > 0 ? '🤐 今は静か（相方がしゃべると、また始まる）' : '🗣 会社の愚痴が止まらない');
     if (p.role === 'preach') out.push(dist2(p.x, p.z, g.player.x, g.player.z) < 1.7 ? '🗣 説教が止まらない…' : '🗣 だれかに説教したそうにしている');
     if (p.role === 'tuber') out.push('📹 自撮りで配信中。床のスピーカーから爆音');
     if (p.role === 'tuberSad') out.push('😢 スピーカーが壊れてしょんぼり');
@@ -3469,11 +3702,11 @@
   }
 
   return {
-    PTYPES, diagnose, villainKO, BOSS, bossStatus,
+    PTYPES, diagnose, villainKO, BOSS, bossStatus, STORY, STORY_EV, storyDef, storyStars, VIEWS,
     C, LINE, LOOP_N, loopPlan, styleOf, TYPES, SKILLS, ITEMS, ACHIEVEMENTS, TITLES, DOORS, STATS, STAT_MAX, STAT_CAP_TOTAL, STAT_CAP_FAIR, normStats, statSum, capStats, xpNeed, levelOf, statPoints, xpGain,
     DAILY_RULES, dailyRule, hasRule, saveGame, loadGame,
     teamScore, reviveCost,
     CPU_LV, styleLv, styleParse, guestOn, boardEta, create, update, updateMulti, movePlayer, ghostStep, ghostMove, dropPlayer, botInput, finalScoreOf, standings, setCtx, PID, finalScore, checkAchievements, observe, stationName, nextStation, lastStation, person, titleFor, skillCost, rng,
-    KO_PTS, REPORT_T, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { warmup, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
+    KO_PTS, REPORT_T, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { warmup, pickType, seatLife, seatPrompt, tripTarget, doTrip, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
   };
 });

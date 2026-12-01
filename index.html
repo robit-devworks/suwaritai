@@ -93,7 +93,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 #toku{font-size:22px;font-weight:800;color:var(--toku);line-height:1.1}
 #wallet{font-size:11px;color:#cfe8ff;white-space:nowrap}#wallet b{font-size:13px;color:#fff}
 #combo{font-size:11px;color:var(--accent);font-weight:800;min-height:13px}
-#pauseBtn,#fsBtn{pointer-events:auto;width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:18px}
+#pauseBtn,#fsBtn,#tpvBtn{pointer-events:auto;width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:18px}
 #a2hs{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,10,14,.7)}
 #a2hs ol{padding-left:20px;font-size:14px;line-height:1.8;margin:6px 0}
 #result .other-game{order:9;margin:2px 0 0;font-size:12px;line-height:1.3;text-align:center;white-space:nowrap}#result .other-game a{color:var(--accent)}
@@ -514,6 +514,7 @@ html.pland #title .nmlbl{display:none}
   html:not(.pland) #title #dailyRow .btn .pill{margin:0 0 0 auto!important;font-size:10px;color:#fff;border-color:rgba(255,255,255,.6);background:rgba(0,0,0,.15);flex-shrink:0;max-width:none}
   html:not(.pland) #title #dailyRow .btn .newb{position:static;margin:0;font-size:9px;padding:2px 4px}
   html:not(.pland) #title #dailyRow .beta{display:inline-block;font-size:.62em;font-weight:900;background:#ffd447;color:#3a2600;border-radius:6px;padding:1px 5px;margin:0 0 0 -2px} /* オンラインはまだバランス調整中（2026-11-24・本人） */
+  html:not(.pland) #title #bStory{background:linear-gradient(180deg,#f0708a,#c23a5a)!important;border-color:#f8b4c4!important;box-shadow:0 4px 0 #6e1830}
   html:not(.pland) #title #bMiki{background:linear-gradient(180deg,#5cb8e6,#2a7fb8)!important;border-color:#a8dcf5!important;box-shadow:0 4px 0 #154a6e}
   html:not(.pland) #title #bDaily{background:linear-gradient(180deg,#f2a64e,#c46a18)!important;border-color:#f8cf98!important;box-shadow:0 4px 0 #6e3a0a}
   html:not(.pland) #title #bOnline{background:linear-gradient(180deg,#a07af0,#6a44c4)!important;border-color:#cdb6fa!important;box-shadow:0 4px 0 #3a2278}
@@ -525,7 +526,7 @@ html.pland #title .nmlbl{display:none}
   .bar{margin-top:3px;font-size:10px} .bar .t{height:9px}
   #buffs{margin-top:3px}
   #tokuBox{padding:2px 8px;min-width:70px} #toku{font-size:18px} #tokuBox small{font-size:9px}
-  #pauseBtn,#fsBtn{width:34px;height:34px;font-size:15px}
+  #pauseBtn,#fsBtn,#tpvBtn{width:34px;height:34px;font-size:15px}
   body.touch #skills{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:50%;gap:4px}
   body.touch .sk{width:40px;height:42px;font-size:17px}
   body.touch .sk small{font-size:9px;margin-top:1px}
@@ -605,7 +606,7 @@ html.pland #buffs{margin-top:3px}
 html.pland #tokuBox{padding:2px 8px;min-width:70px}
 html.pland #toku{font-size:18px}
 html.pland #tokuBox small{font-size:9px}
-html.pland #pauseBtn, html.pland #fsBtn{width:34px;height:34px;font-size:15px}
+html.pland #pauseBtn, html.pland #fsBtn, html.pland #tpvBtn{width:34px;height:34px;font-size:15px}
 html.pland body.touch #skills{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:50%;gap:4px}
 html.pland body.touch .sk{width:40px;height:42px;font-size:17px}
 html.pland body.touch .sk small{font-size:9px;margin-top:1px}
@@ -694,13 +695,26 @@ html.pland #title #startBox .sbw>#bStart{font-size:clamp(22px,calc(var(--ph) * 3
 html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
 /* ホームのボタンのかたまりを上へ（2026-11-22・本人：全体的に上にしてバランスを）：前はロゴの下の余白が残り全部で、ボタンがいちばん下に寄っていた。余白をロゴの下といちばん下に半分ずつ */
 @media (orientation: portrait) and (max-width: 600px) { html:not(.pland) #title .card>#titleFoot{margin-bottom:auto!important} }
+#storyList .stg{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px}
+#storyList .stg b{font-size:16px}
+#storyList .stg .sts{float:right;color:#ffd447;letter-spacing:2px}
+#storyList .stg small{display:block;color:var(--sub);font-size:12px;margin-top:3px;font-weight:normal}
+#storyList .stg.lock{opacity:.5}
+#storyList .stg.ev{border-color:#ffd447;background:rgba(255,212,71,.08)}
+.stStars{font-size:26px;color:#ffd447;letter-spacing:4px}
+.stStars i,#storyList .sts i{font-style:normal;color:#555}
+.stChk{display:inline-block;text-align:left;font-size:13px;line-height:1.6}
+#viewFx{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;text-align:center;z-index:30;background:radial-gradient(ellipse at center,rgba(255,240,200,.35),rgba(0,0,0,0) 70%);padding:24px 36px}
+#viewFx.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#viewFx b{display:block;font-size:84px;line-height:1.1}
+#viewFx span{display:block;font-size:17px;font-weight:800;color:#fff;text-shadow:0 2px 3px #000,0 0 8px #000;white-space:nowrap}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="loading">電車を待っています…</div>
 
-<div id="fx"><div id="hitFlash"></div><div id="koFlash"></div><div id="lowFx"></div><div id="sleepFx">（狸寝入り中…）</div></div>
+<div id="fx"><div id="hitFlash"></div><div id="koFlash"></div><div id="lowFx"></div><div id="sleepFx">（狸寝入り中…）</div><div id="viewFx"><b></b><span></span></div></div>
 
 <div id="spBar" class="hidden"><span class="rpTag">👀 観戦中</span><span id="spName"></span><button id="spTpv">🎥 3人称</button><button id="spNext">次の人 ▶</button><button id="spQuit">✕</button></div>
 <div id="rpBar" class="hidden"><div class="rpTop"><span class="rpTag">🎬 リプレイ</span><span id="rpName"></span><button id="rpHide" title="操作のバーをかくす／出す">▾ かくす</button></div><div class="rpCtl"><button id="rpPlay">⏸</button><button id="rpSpeed">1×</button><button id="rpPrevP" class="hidden">◀ 前の人</button><button id="rpTpv">🎥 3人称</button><button id="rpNextP" class="hidden">次の人 ▶</button><button id="rpWho" class="hidden" title="見る人を切りかえる"></button><button id="rpLike">🤍 いいね</button><button id="rpVid" class="hidden" title="いちばん大きな出来事を自動で選んで動画にする">📹 おまかせ</button><button id="rpClip" class="hidden" title="始まりと終わりを自分で選んで動画にする（最大 1 分）">✂ 選ぶ</button><button id="rpClose">✕ 終わる</button></div><div id="rpSeek" title="ドラッグで好きなところへ"><div class="rpProgW"><i id="rpProg"></i><i id="rpClipR"></i></div><i id="rpHead"></i><i class="rph" id="rpHA">[</i><i class="rph" id="rpHB">]</i></div><div id="rpTime"></div><div id="clipBox" class="hidden"><div class="cbRow"><button id="cbA">[ 開始をここに</button><button id="cbB">終了をここに ]</button></div><div class="cbRow"><button id="cbPlay">▶ 範囲を見る</button><button id="cbGo" class="go">🎬 動画にする</button><button id="cbX">やめる</button></div><div id="cbNote"></div></div><div class="rpMark">スワリタイ！ robit-devworks.github.io/suwaritai</div></div>
@@ -738,6 +752,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
   </div>
   <div id="topR">
     <div><div id="tokuBox"><small>スコア</small><div id="toku">0</div><div id="wallet" title="スキルに使える徳（使ってもスコアは減りません）">🙏 徳 <b id="walletV">0</b></div><div id="combo"></div></div><div id="mpBoard" class="hidden"></div></div>
+    <button id="tpvBtn" aria-label="1人称と3人称を切りかえる">🎥</button>
     <button id="fsBtn" class="fs-btn" aria-label="全画面">⛶</button>
     <button id="pauseBtn" aria-label="一時停止">Ⅱ</button>
   </div>
@@ -777,7 +792,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
     <div id="startBox"><div class="sbw"><button class="btn mainG" id="bStart">🚃 たちっぱ線</button><button class="rq" data-rule="normal" aria-label="たちっぱ線のルール">？<small>ルール</small></button></div><div class="sbw sbLoop"><button class="btn main" id="bLoop">🔄 環状線<span class="beta">β 調整中</span><small class="md">（CPU・プレイヤー乱入モード）</small></button><button class="rq" data-rule="loop" aria-label="環状線のルール">？<small>ルール</small></button></div><div class="sbw sbClassic"><button class="btn mainB" id="bClassic">🕰 旧ダイヤ<small class="md">（前の遊び方）</small></button><button class="rq" data-rule="classic" aria-label="旧ダイヤのルール">？<small>ルール</small></button></div></div>
     <div id="svBox" class="hidden"><div class="rbc"><button class="rbx" id="svX" aria-label="とじる">✕</button><h3>📝 スワリタイのアンケート</h3><p class="svN">いつも遊んでくれてありがとう！ 思ったことを、短くてもいいので教えてください（どれか 1 つでも OK）。名前や連絡先などの個人の情報は書かないでね。</p><label>👍 いいところ・好きなところ<textarea id="svG" maxlength="300" rows="3"></textarea></label><label>👎 いやなところ・むずかしいところ<textarea id="svB" maxlength="300" rows="3"></textarea></label><label>💡 こうなったらいいな<textarea id="svW" maxlength="300" rows="3"></textarea></label><p class="svE" id="svE"></p><button class="btn main" id="svGo">📨 送る（🎫 名前ガチャチケット 3 枚）</button></div></div>
     <div id="ruleBox" class="hidden"><div class="rbc"><button class="rbx" aria-label="とじる">✕</button><h3 id="ruleT"></h3><ul id="ruleL"></ul><button class="btn main" id="ruleGo">出発する</button></div></div>
-    <div class="row" id="dailyRow"><button class="btn" id="bMiki"><span class="newb">NEW</span><i class="ic">👀</i>見極め線 <span class="pill">しぐさで読む</span></button><button class="btn" id="bDaily"><i class="ic">📅</i>今日のダイヤ <span class="pill" id="dailyBest">-</span></button><button class="btn hidden" id="bOnline"><span class="newb">NEW</span><i class="ic">🌐</i>オンライン<span class="beta">β 調整中</span> <span class="pill">対戦・レート戦</span></button></div>
+    <div class="row" id="dailyRow"><button class="btn" id="bStory"><span class="newb">NEW</span><i class="ic">📖</i>ストーリー <span class="pill" id="storyPill">☆0</span></button><button class="btn" id="bMiki"><i class="ic">👀</i>見極め線 <span class="pill">しぐさで読む</span></button><button class="btn" id="bDaily"><i class="ic">📅</i>今日のダイヤ <span class="pill" id="dailyBest">-</span></button><button class="btn hidden" id="bOnline"><span class="newb">NEW</span><i class="ic">🌐</i>オンライン<span class="beta">β 調整中</span> <span class="pill">対戦・レート戦</span></button></div>
     <div class="row" id="modesRow"><button class="btn sub2" id="bModes">🔒 ほかの路線</button><button class="btn sub2 hidden" id="bVideo"><i class="ic">🎬</i>動画で見る <span class="pill">PV・作者の実況プレイ</span></button><button class="btn sub2" id="bOthers"><i class="ic">🎮</i>別のゲーム</button></div>
     <div class="row"><button class="btn sub2" id="bHow"><i class="ic">📖</i>遊び方</button><button class="btn sub2" id="bRank"><i class="ic">🏆</i>ランキング</button><button class="btn sub2" id="bAch"><i class="ic">🎖</i>実績</button><button class="btn sub2" id="bStat"><i class="ic">📊</i>Lv<span id="lvTxt">1</span><i id="lvDot" class="hidden">●</i></button></div>
     <div class="namebox"><span class="nmlbl">乗客名</span> <button class="btn sub2" id="bName" title="名前ガチャ"><span id="nameShow">-</span> 🎲</button><input id="nameIn" type="hidden"><button class="btn sub2" id="bNews" title="お知らせ" style="width:auto;margin:0;padding:6px 10px;position:relative">📰<i id="newsDot" class="hidden"></i></button><button class="btn sub2" id="bSnd" style="width:auto;margin:0;padding:6px 10px">🔊</button><button class="btn sub2 fs-btn" id="bFs" style="width:auto;margin:0;padding:6px 10px">⛶ 全画面</button></div>
@@ -785,6 +800,15 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
     <p class="small" id="bestLine"></p>
     <button class="btn sub2 hidden" id="bPort">📱 縦画面にもどす</button>
     <p class="small" id="titleFoot" style="margin:2px 0 0"><a href="https://robit-devworks.github.io/suwaritai/pondashi/" style="color:var(--sub);white-space:nowrap">🧪 ポン出し版はこちら</a>　<a class="follow-x" href="https://x.com/intent/follow?screen_name=ROBITdesuyo" target="_blank" rel="noopener" style="color:var(--sub);white-space:nowrap">𝕏 作者をフォロー</a>　<a class="follow-yt" href="https://www.youtube.com/@futarigurashi_games?sub_confirmation=1" target="_blank" rel="noopener" style="color:var(--sub);white-space:nowrap">▶ 作者の YouTube を登録</a></p>
+  </div>
+</div>
+
+<div id="story" class="screen hidden">
+  <div class="card">
+    <h2>📖 ストーリー</h2>
+    <p class="small" style="color:var(--sub);margin:0 0 8px">☆1 クリア（倒れずに着く）・☆2 お題・☆3 目標スコア。☆1 でも次へ進めます（ランキングには載りません）</p>
+    <div id="storyList"></div>
+    <button class="btn sub2" data-back>もどる</button>
   </div>
 </div>
 
@@ -840,7 +864,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
       <li>🎭 <b>しぐさ</b>：画面の右の「🎭 しぐさ」ボタン（PC は <b>8・9・0</b> キー）で「🪧 掲示板をチラ見・⌚ 時計を見る・🎒 荷物をまとめる（座っているときだけ）」の<b>ふり</b>ができる。乗客にまぎれたり、降りるふりでライバルを前で待たせたり（CPU もだまされる）</li>
       <li>👊 ライバルを殴ると体力 −8。<b>具合が悪そうな顔</b>（体力 20 以下）ならトドメでスコア +150（カルマもたまる）。落とし物を投げてもいい</li>
       <li>🚨 <b>殴られたら 20 秒以内</b>に、ドア横の<b>非常通報ボタン</b>で「駅員に通報」→ 殴った人はその場で連行。画面に残り時間が出る</li>
-      <li>🫸 立っている人が道をふさいでいたら、そのまま進むと押しのけられる（1 人ごとに精神 −2）</li>
+      <li>🫸 立っている人が道をふさいでいたら、そのまま進むと押しのけられる</li>
       <li>💪 強制どかし・🌀 洗脳ビームは、座っているライバルにも使える</li>
       <li>👶 ときどき<b>ベビーカー</b>が乗ってくる。赤ちゃんをいちばん先に笑わせた人はカルマが全部消える（手を振ると 4 割で笑う）</li>
       <li>😇 善行を積むほど良い人度が上がって、お年寄りが寄ってくる（譲れば徳）</li>
@@ -1160,6 +1184,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
 <script>
   (function () {
     if (location.hostname !== 'robit-devworks.github.io') return;
+    if (window.SW_BETA) return; // テスト版は数えない
     try {
       if (localStorage.getItem('destroy-go-dev') === '1' || localStorage.getItem('destroy-go-tester') === '1' || /[?&]tester=1\b/.test(location.search)) { localStorage.setItem('skipgc', 't'); return; }
     } catch (e) { /* 保存できない環境でも数える */ }
@@ -1172,7 +1197,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
 <script>
 if (!window.THREE) document.write('<script src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');
 </script>
-<script>window.SW_VER="20261201065356"</script><script src="logic.js?v=20261201065356"></script>
-<script src="game.js?v=20261201065356"></script>
+<script>window.SW_VER="20261201140458"</script><script src="logic.js?v=20261201140458"></script>
+<script src="game.js?v=20261201140458"></script>
 </body>
 </html>

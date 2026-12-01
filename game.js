@@ -16,14 +16,17 @@
 
   // ================================================================ 数える（GoatCounter）
   // 遊ばれ方の回数だけを数える（個人は分からない）。公開サイトで count.js が読めたときだけ動く
+  // 🧪 友だちとのテスト版（https://robit-devworks.github.io/suwaritai/beta/・2026-12-01）：window.SW_BETA。数えない・ランキングとオンラインなし・記録は本番と別・イベントとボス駅テストは全部出す
+  const BETA = !!window.SW_BETA;
   function track(name) {
+    if (BETA) return;
     try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: name, title: name, event: true }); } catch (e) { /* 無視 */ }
   }
   const NEW_UNTIL = '2026-11-25'; // この日まで、新しく入ったもの（今日のルール・練習乗車）に「NEW」の印
-  const MODE_JA = { classic: '旧ダイヤ', rookie: '見習い乗車', online: 'オンライン', bossrush: 'ボス駅ラッシュ', ranked: 'ランク線', mikiwame: '見極め線', ruletest: 'ルールのお試し', practice: '練習乗車', bosstest: 'ボス駅テスト', loop: '環状線β', guidetest: '座り方の案内のお試し', tutorial: 'チュートリアル', normal: 'たちっぱ線', daily: '今日のダイヤ', endless: '終点なし', hard: '満員地獄', jiji: '敬老の日' };
+  const MODE_JA = { classic: '旧ダイヤ', rookie: '見習い乗車', online: 'オンライン', bossrush: 'ボス駅ラッシュ', ranked: 'ランク線', mikiwame: '見極め線', ruletest: 'ルールのお試し', practice: '練習乗車', bosstest: 'ボス駅テスト', story: 'ストーリー', loop: '環状線β', guidetest: '座り方の案内のお試し', tutorial: 'チュートリアル', normal: 'たちっぱ線', daily: '今日のダイヤ', endless: '終点なし', hard: '満員地獄', jiji: '敬老の日' };
 
   // ================================================================ 保存
-  const STORE_KEY = 'suwaritai.v1';
+  const STORE_KEY = BETA ? 'suwaritai.beta' : 'suwaritai.v1';
   let TUT = null; // チュートリアルの進み具合
   let profile = { name: '', best: 0, bestTitle: '', daily: { date: '', score: 0 }, ach: {}, chikanTotal: 0, plays: 0, unlock: {}, sound: true, bests: {} };
   try { const s = localStorage.getItem(STORE_KEY); if (s) profile = Object.assign(profile, JSON.parse(s)); } catch (e) { }
@@ -43,6 +46,7 @@
   function dailySeed() { const k = todayKey(); let h = 2166136261; for (const c of k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 
   // ================================================================ レンダラー
+  const LOOK2 = !/[?&]look=old\b/.test(location.search);
   const canvas = $('c');
   const renderer = new T3.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
   const PR = Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 1.75);
@@ -77,8 +81,8 @@
   window.addEventListener('resize', resize); resize();
 
   // 光
-  scene.add(new T3.HemisphereLight('#ffffff', '#6b6f78', 0.75));
-  const dl = new T3.DirectionalLight('#fff6e6', 0.55); dl.position.set(3, 8, 4); scene.add(dl);
+  const hemi = new T3.HemisphereLight('#ffffff', '#6b6f78', LOOK2 ? 0.5 : 0.75); scene.add(hemi);
+  const dl = new T3.DirectionalLight('#fff6e6', LOOK2 ? 0.6 : 0.55); dl.position.set(3, 8, 4); scene.add(dl);
   const dl2 = new T3.DirectionalLight('#dfe9ff', 0.3); dl2.position.set(-4, 5, -6); scene.add(dl2);
   scene.add(new T3.AmbientLight('#ffffff', 0.18));
 
@@ -94,9 +98,11 @@
   function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
   const matCache = {};
+  // ✨ 見た目（2026-12-01・本人：バズらせたい。three.js のまま少し良く）：アニメ風の 3 段の陰（トゥーン）・人の輪郭線・足もとの影・時間で変わる空。?look=old で前の見た目
+  const TOON_G = (() => { const d = new Uint8Array([110, 180, 232]); const t = new T3.DataTexture(d, 3, 1, T3.RedFormat); t.minFilter = t.magFilter = T3.NearestFilter; t.needsUpdate = true; return t; })();
   function lam(color, opts) {
     const key = color + JSON.stringify(opts || {});
-    if (!matCache[key]) matCache[key] = new T3.MeshLambertMaterial(Object.assign({ color }, opts || {}));
+    if (!matCache[key]) matCache[key] = LOOK2 ? new T3.MeshToonMaterial(Object.assign({ color, gradientMap: TOON_G }, opts || {})) : new T3.MeshLambertMaterial(Object.assign({ color }, opts || {}));
     return matCache[key];
   }
   const box = (w, h, d) => new T3.BoxGeometry(w, h, d);
@@ -356,9 +362,47 @@
     const near = new T3.Mesh(new T3.PlaneGeometry(80, 10), new T3.MeshBasicMaterial({ map: poleTex.clone(), transparent: true, fog: false }));
     near.material.map.needsUpdate = true; near.material.map.wrapS = T3.RepeatWrapping; near.material.map.repeat.set(6, 1);
     near.position.set(0, 1.5, s * 6); near.rotation.y = s > 0 ? Math.PI : 0; outside.add(near);
-    outsideLayers.push({ far, near, s });
-    const ground = new T3.Mesh(new T3.PlaneGeometry(200, 40), lam('#7c8471')); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -1.2, s * 21); outside.add(ground);
+    const ground = new T3.Mesh(new T3.PlaneGeometry(200, 40), new T3.MeshLambertMaterial({ color: '#7c8471' })); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -1.2, s * 21); outside.add(ground);
+    outsideLayers.push({ far, near, s, ground, dayMap: far.material.map });
   }
+  // 🌇 時間帯（2026-12-01・見た目を良く）：遊んでいる時刻で、窓の外が朝・昼・夕方・夜に変わる（遊ばれているのは夜 21〜23 時が多い）。?tod=night などで試せる
+  const nightTex = canvasTex(1024, 256, (c, w, h) => {
+    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0d1330'); gr.addColorStop(1, '#2b2f55'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    let x = 0; const cols = ['#1c2033', '#23283d', '#191c2b', '#2a2d40'];
+    while (x < w) {
+      const bw = 30 + Math.random() * 70, bh = 50 + Math.random() * 150;
+      c.fillStyle = cols[(Math.random() * cols.length) | 0]; c.fillRect(x, h - bh, bw, bh);
+      for (let yy = h - bh + 8; yy < h - 10; yy += 14) for (let xx = x + 5; xx < x + bw - 8; xx += 11) { c.fillStyle = Math.random() < 0.45 ? (Math.random() < 0.8 ? '#ffd98a' : '#bfe3ff') : '#11131c'; c.fillRect(xx, yy, 6, 8); }
+      if (Math.random() < 0.15) { c.fillStyle = '#ff3b3b'; c.fillRect(x + bw / 2 - 2, h - bh - 4, 4, 4); }
+      x += bw + Math.random() * 10;
+    }
+    c.fillStyle = '#1a1f1a'; c.fillRect(0, h - 22, w, 22);
+  });
+  const TODS = {
+    morning: { bg: '#cfe6f5', fog: '#d9ecf7', tint: '#fff4e0', ground: '#7c8471', pole: '#ffffff', hemi: '#fffaf0' },
+    day: { bg: '#9ec9e8', fog: '#b9d6ea', tint: '#ffffff', ground: '#7c8471', pole: '#ffffff', hemi: '#ffffff' },
+    evening: { bg: '#f0a06a', fog: '#f2b48a', tint: '#ffc39a', ground: '#6e5a48', pole: '#8a6a5a', hemi: '#fff0e0' },
+    night: { bg: '#10142b', fog: '#161b36', tint: '#ffffff', ground: '#1e231e', pole: '#3a3a48', hemi: '#e8ecff', night: true },
+  };
+  let todKey = '';
+  let todForce = null; // イベントステージで時間帯を決めるとき
+  function todNow() {
+    const m = location.search.match(/[?&]tod=(morning|day|evening|night)/); if (m) return m[1];
+    if (todForce) return todForce;
+    if (!LOOK2) return 'day';
+    const hr = new Date().getHours(); return hr >= 5 && hr < 9 ? 'morning' : hr >= 9 && hr < 16 ? 'day' : hr >= 16 && hr < 18 ? 'evening' : 'night';
+  }
+  function applyTod() {
+    const k = todNow(); if (k === todKey) return; todKey = k; const T = TODS[k];
+    scene.background = new T3.Color(T.bg); scene.fog.color.set(T.fog);
+    for (const L of outsideLayers) {
+      const want = T.night ? (L.nightMap || (L.nightMap = (() => { const t = nightTex.clone(); t.needsUpdate = true; t.wrapS = T3.RepeatWrapping; t.repeat.set(3, 1); return t; })())) : L.dayMap;
+      if (L.far.material.map !== want) { want.offset.x = L.far.material.map.offset.x; L.far.material.map = want; L.far.material.needsUpdate = true; }
+      L.far.material.color.set(T.tint); L.near.material.color.set(T.pole); L.ground.material.color.set(T.ground);
+    }
+    hemi.color.set(T.hemi);
+  }
+  applyTod();
   // ホーム
   const platform = new T3.Group(); scene.add(platform);
   const stationSignTex = canvasTex(512, 160, () => { });
@@ -392,6 +436,9 @@
   platform.visible = false;
 
   // ================================================================ 人間
+  const OUTLINE_M = new T3.MeshBasicMaterial({ color: '#1b1a22', side: T3.BackSide });
+  function addOutline(m, k) { const o = new T3.Mesh(m.geometry, OUTLINE_M); o.scale.setScalar(k); o.renderOrder = -1; m.add(o); return o; }
+  const SHADOW_G = new T3.CircleGeometry(1, 20), SHADOW_M = new T3.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false });
   const UCAP = new T3.CapsuleGeometry(0.5, 1, 4, 10);
   const USPH = new T3.SphereGeometry(1, 18, 14);
   const PSPH = new T3.SphereGeometry(1, 40, 30); // ペンギン用のなめらかな球（境目がギザギザにならないように）
@@ -500,6 +547,10 @@
     if (p.type === 'yankee') yankeeStyle(H, p);
     H.costume = costumeOf(p);
     if (H.costume) addCostume(H, p, H.costume);
+    if (LOOK2) { // 足もとの影
+      // 輪郭線は 2026-12-01 にやめた（本人：いらない）。addOutline は残してある
+      const sh = new T3.Mesh(SHADOW_G, SHADOW_M); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.scale.setScalar(h * 0.2); root.add(sh); H.shadow = sh;
+    }
     root.traverse(o => { if (o.isMesh) o.frustumCulled = true; });
     scene.add(root);
     return H;
@@ -973,6 +1024,7 @@
       else if (slot && slot.kind === 'front') faceRy = slot.z > 0 ? 0 : Math.PI;
       else if (slot && slot.kind === 'mid') faceRy = p.id % 2 ? 0 : Math.PI;
       else if (slot && slot.kind === 'door') faceRy = slot.side > 0 ? Math.PI : 0;
+      if (p.role === 'stare') faceRy = Math.atan2(pl.x - p.x, pl.z - p.z); // 👀 じっと見てくる人は、いつもこっちを向く
       else if (p.targetPlayer && pl.seat >= 0) { const s = g.seats[pl.seat]; faceRy = s.side > 0 ? 0 : Math.PI; }
       if (p.role === 'victim') { tgt.shLx = tgt.shRx = -0.35; tgt.elL = tgt.elR = -1.9; tgt.shLz = 0.25; tgt.shRz = -0.25; tgt.hp = 0.35; tgt.lean = -0.04; }
       else if (p.role === 'chikan' && ch && ch.stage !== 'fight') { // 絡み屋：相手のほうを向いて、指をさしながら話しかける
@@ -985,6 +1037,7 @@
       if (p.role === 'thief' && p.pickT > 0) { tgt.lean = 0.55; tgt.hp = 0.5; tgt.shRx = tgt.shLx = -0.9; tgt.elR = tgt.elL = -0.3; tgt.hipL = tgt.hipR = -0.3; tgt.kneeL = tgt.kneeR = 0.5; }
       if (p.type === 'elderly' && !H.strap) tgt.lean += 0.12;
     }
+    if (H.disg && !seated) { tgt.lean += 0.26; tgt.hp -= 0.12; tgt.shRx = -0.38 + (st === 'walk' ? Math.sin(p.walkPhase) * 0.12 : 0); tgt.elR = -0.08; tgt.kneeL += 0.12; tgt.kneeR += 0.12; } // 👴 変装：腰を曲げて、右手で杖をつく
     if (st === 'walk' || st === 'exit' || st === 'stand') { /* 向きはそのまま */ }
     // 掲示板チラ見・時計
     if (!seated || !p.sleep) {
@@ -1126,6 +1179,13 @@
     return g;
   }
   const fpR = mkFPArm(1), fpL = mkFPArm(-1);
+  // 👴 変装中の 1 人称：右下に杖を持った手（2026-12-01・本人）
+  const caneFP = new T3.Group(); hands.add(caneFP); caneFP.visible = false;
+  { const wood = lam('#6b4a2b'), st = new T3.Mesh(new T3.CylinderGeometry(0.012, 0.012, 0.7, 6), wood); st.position.y = -0.32; caneFP.add(st);
+    const cr = new T3.Mesh(new T3.CylinderGeometry(0.012, 0.012, 0.09, 6), wood); cr.rotation.x = Math.PI / 2; cr.position.set(0, 0.02, -0.04); caneFP.add(cr);
+    const fist = new T3.Mesh(USPH, lam('#e9c3a3')); fist.scale.set(0.045, 0.04, 0.05); caneFP.add(fist);
+    const sl = new T3.Mesh(UCAP, lam('#8b7d6b')); sl.scale.set(0.08, 0.18, 0.08); sl.rotation.x = Math.PI / 2 - 0.5; sl.position.set(0, -0.06, 0.15); caneFP.add(sl);
+    caneFP.position.set(0.2, -0.26, -0.42); caneFP.rotation.set(0.25, 0, -0.12); }
   let fpItem = null, fpItemKey = '';
 
   // ビーム
@@ -1357,10 +1417,18 @@
       sparks.push({ m, t: -k * 0.08, life: 0.35, ring: 1 });
     }
   }
+  function puff(x, y, z) { // ボンッ（白いけむり）
+    for (let i = 0; i < 16; i++) {
+      const m = new T3.Mesh(USPH, new T3.MeshBasicMaterial({ color: i % 3 ? '#f2f2f2' : '#d8d8e0', transparent: true, depthWrite: false })), r0 = 0.18 + Math.random() * 0.14;
+      m.position.set(x + (Math.random() - 0.5) * 0.3, y + (Math.random() - 0.3) * 1.2, z + (Math.random() - 0.5) * 0.3); m.scale.setScalar(r0); scene.add(m);
+      const a = Math.random() * Math.PI * 2; sparks.push({ m, t: 0, life: 0.8 + Math.random() * 0.4, smoke: 1, r0, v: new T3.Vector3(Math.cos(a) * 1.6, 0.4 + Math.random(), Math.sin(a) * 1.6) });
+    }
+  }
   function sparksTick(dt) {
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]; s.t += dt; const k = Math.max(0, s.t / s.life);
       if (s.ring) { s.m.scale.setScalar(1 + k * 9); s.m.lookAt(camera.position); }
+      else if (s.smoke) { s.m.position.addScaledVector(s.v, dt); s.v.multiplyScalar(Math.max(0, 1 - dt * 3)); s.m.scale.setScalar(s.r0 * (1 + k * 1.6)); }
       else { s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += dt * 12; s.m.scale.setScalar(Math.max(0.2, 1 - k)); }
       s.m.material.opacity = s.t < 0 ? 0 : Math.max(0, 1 - k);
       if (s.t >= s.life) { scene.remove(s.m); s.m.material.dispose(); sparks.splice(i, 1); }
@@ -1498,6 +1566,7 @@
     if (e.code === 'KeyF' && !e.repeat) punchDown();
     if (e.code === 'Space') { if (!e.repeat) inp.bracePressed = true; e.preventDefault(); }
     if (e.code === 'KeyQ') inp.fakeSleep = true;
+    if (e.code === 'KeyV' && state === 'play') $('tpvBtn').click(); // V：1人称／3人称
     if (e.code === 'KeyR' && state === 'play') turnBack();
     if (/^Digit[1-7]$/.test(e.code) && SLOT[+e.code.slice(5) - 1] != null) inp.skill = SLOT[+e.code.slice(5) - 1];
     if (G && G.anon && { Digit8: 1, Digit9: 1, Digit0: 1 }[e.code]) inp.gesture = { Digit8: 'board', Digit9: 'watch', Digit0: 'pack' }[e.code]; // 🎭 しぐさ
@@ -2043,7 +2112,7 @@
     }
     { const on = state === 'play' && !!g.anon && MP.active && !MP.spect && MP.follow < 0 && !RP.active && !(g.players[MP.me] && g.players[MP.me].out); if ($('gestW').classList.contains('hidden') === on) { $('gestW').classList.toggle('hidden', !on); if (!on) $('gestPop').classList.add('hidden'); } }
     { const c = !!(g.player && g.player.carrying && g.player.seat < 0); if (c !== hud.thr) { hud.thr = c; $('bPunch').innerHTML = c ? '<span>🎯</span>投げる' : '<span>👊</span>パンチ'; $('bPunch').classList.toggle('thr', c);
-      if (c && !profile.thTip) { profile.thTip = 1; saveProfile(); addToast('🎯 落とし物は投げつけられる！ パンチを長押し（ためるほど遠くへ）。悪者にはパンチ 1 発分・入れ歯は 3 発分・謎の巻物は 5 発分', 'info'); } } }
+      if (c && !profile.thTip2) { profile.thTip2 = 1; saveProfile(); addToast('🎯 落とし物は投げつけられる！ パンチを長押し（ためるほど遠くへ）。悪者に当てれば一撃（落とし物はこわれる）', 'info'); } } }
     const pl = g.player;
     const st = Math.ceil(pl.stamina);
     if (st !== hud.stam) { hud.stam = st; $('stamF').style.width = st + '%'; $('stamV').textContent = st; $('stamBar').classList.toggle('danger', st < 30); $('stamF').style.background = st < 30 ? 'linear-gradient(90deg,#b8261d,#ff5a4f)' : st < 50 ? 'linear-gradient(90deg,#c9971c,#f2c23a)' : ''; }
@@ -2070,7 +2139,7 @@
     if (bt !== hud.boss) { hud.boss = bt; $('stBoss').textContent = bt; $('stBoss').classList.toggle('hidden', !bt); $('stBoss').classList.toggle('ok', !!(bst && bst.ok)); }
     // バフ
     const bl = [];
-    for (const k in pl.buffs) { const s = SW.SKILLS.find(s => s.key === k); bl.push(k === 'transfer' ? s.icon + ' 案内中' : s.icon + ' ' + Math.ceil(pl.buffs[k]) + '秒'); }
+    for (const k in pl.buffs) { const s = SW.SKILLS.find(s => s.key === k); bl.push(k === 'transfer' ? s.icon + ' 案内中' : k === 'disguise' ? '👴 変装中（お年寄りに見えている）' + Math.ceil(pl.buffs[k]) + '秒' : s.icon + ' ' + Math.ceil(pl.buffs[k]) + '秒'); }
     if (pl.mode) bl.push((pl.mode === 'brainwash' ? '🌀' : '💪') + ' 照準中 ' + Math.ceil(pl.modeT) + '秒');
     // 落とし物の持ち主の表示
     // PC：画面の上のまん中に大きなカード。スマホ縦：右上のあいているところに小さなカード。スマホ横：左上の小さな表示
@@ -2102,11 +2171,12 @@
       const s = SW.SKILLS[i], cost = SW.skillCost(g, i);
       const el = skBtns[slot]; if (!el) return;
       const on = !!pl.buffs[s.key] || pl.mode === s.key;
-      const off = pl.toku < cost || (s.key === 'confess' && pl.confessCD > 0) || (s.key === 'drink' && SW.hasRule(g, 'nodrink'));
+      const off = pl.toku < cost || (s.key === 'confess' && pl.confessCD > 0) || (s.key === 'drink' && pl.drinkCD > 0) || (s.key === 'drink' && SW.hasRule(g, 'nodrink'));
       const key = cost + (on ? 'o' : '') + (off ? 'x' : '');
       if (el.dataset.k !== key) { el.dataset.k = key; el.classList.toggle('on', on); el.classList.toggle('off', off && !on); el.querySelector('.skc').textContent = cost; }
       const cd = el.querySelector('.cd');
       if (s.key === 'confess') cd.style.height = (pl.confessCD / 30 * 100) + '%';
+      else if (s.key === 'drink' && pl.drinkCD > 0) cd.style.height = (pl.drinkCD / 30 * 100) + '%';
       else if (s.dur && pl.buffs[s.key]) cd.style.height = (pl.buffs[s.key] / s.dur * 100) + '%';
       else cd.style.height = '0';
     });
@@ -2230,6 +2300,11 @@
           break;
         }
         case 'seatFree': { const s = g.seats[e.id]; if (s && Math.hypot(s.x - g.player.x, s.fz - g.player.z) < 3.5) sfx('free'); break; }
+        case 'view': { // 🪟 窓の外の景色（座っているとき）
+          const v = $('viewFx'); v.querySelector('b').textContent = e.icon; v.querySelector('span').textContent = e.text; v.classList.add('on'); clearTimeout(v._t); v._t = setTimeout(() => v.classList.remove('on'), 2600);
+          profile.views = profile.views || {}; const nw = !profile.views[e.k]; profile.views[e.k] = 1; saveProfile();
+          addToast('🪟 ' + e.text + '（精神+12）' + (nw ? '　📷 景色 ' + Object.keys(profile.views).length + ' / ' + SW.VIEWS.length + ' 種類' : ''), 'good'); track('景色を見た：' + e.k); break;
+        }
         case 'bagThrow': { const m = new T3.Mesh(box(0.34, 0.26, 0.2), lam('#8a3b5c')); m.position.set(e.x, 0.62, e.z); scene.add(m); flyBags.push({ m, t: 0, v: new T3.Vector3((Math.random() - 0.5) * 2.5, 3.2, -e.side * 2.2) }); shakeAmt = Math.max(shakeAmt, 0.5); addPop('ぶん投げた！', 'k'); break; }
         case 'speakerHit': addPop('バキッ！'); break;
         case 'koFx': koFx(g, e); break;
@@ -2243,7 +2318,8 @@
         case 'guarded': addPop('ガードされた！', 'k'); break;
         case 'beam': { const p = SW.person(g, e.id); if (p) addBeam(camera.getWorldPosition(new T3.Vector3()).add(new T3.Vector3(0, -0.15, 0)), new T3.Vector3(p.x, SW._internal.headY(p), p.z)); break; }
         case 'sit': case 'stand': inp.yaw = g.player.yaw; inp.pitch = 0; break;
-        case 'skill': { const s = SW.SKILLS.find(s => s.key === e.key); if (!e.quiet) addToast(s.icon + ' ' + s.name + '！', 'good'); if (!RP.active && G) track('スキル：' + s.name + (G.modeName && G.modeName !== 'normal' ? '（' + (MODE_JA[G.modeName] || G.modeName) + '）' : '')); break; } // どのスキルがよく使われるか数える
+        case 'skill': if (e.key === 'disguise' && !RP.active && G) { disgFem = Math.random() < 0.5 ? 1 : 0; disgCut = 1.6; const pl = G.player; setTimeout(() => puff(pl.x, pl.seat >= 0 ? 0.6 : 0.9, pl.z), 0); sfx('whoosh'); }
+        { const s = SW.SKILLS.find(s => s.key === e.key); if (!e.quiet) addToast(s.icon + ' ' + s.name + '！', 'good'); if (!RP.active && G) track('スキル：' + s.name + (G.modeName && G.modeName !== 'normal' ? '（' + (MODE_JA[G.modeName] || G.modeName) + '）' : '')); break; } // どのスキルがよく使われるか数える
         case 'clear': sfx('clear'); break;
         case 'gameover': sfx(e.cause === 'arrest' ? 'whistle' : 'over'); break;
       }
@@ -2252,7 +2328,7 @@
   }
 
   // ================================================================ カメラ
-  let eyeH = 1.6;
+  let eyeH = 1.6, disgCut = 0, disgFem = 0; // disgCut：変装した瞬間を外から見せる残り秒
   function updateCamera(g, dt, now) {
     const pl = g.player;
     const v = trainSpeed(g) / VMAX;
@@ -2277,7 +2353,13 @@
     camera.rotation.set(pitch, yaw, roll);
     if (fovKick > 0 || camera.fov !== baseFov) { fovKick = Math.max(0, fovKick - dt * 5); camera.fov = baseFov - 7 * fovKick * fovKick; camera.updateProjectionMatrix(); } // 💥 倒した瞬間にぐっと寄る
     if (koFlashV > 0 || $('koFlash').style.opacity !== '0') { koFlashV = Math.max(0, koFlashV - dt * 3.5); $('koFlash').style.opacity = koFlashV.toFixed(2); }
-    if (tpvOn()) { tpvCamera(g, dt); fpR.visible = fpL.visible = false; return; }
+    if (disgCut > 0) { // 👴 変装した瞬間：1.6 秒だけ前から自分を映す
+      disgCut -= dt; fpR.visible = fpL.visible = caneFP.visible = false;
+      const sx = pl.x < (CAR_X0 + CAR_X1) / 2 ? 1 : -1; // 通路の横（車両の長いほう）から映す（前から映すと席や人にかくれる）
+      let cx = pl.x + sx * 1.7, cz = pl.seat >= 0 ? pl.z * 0.25 : pl.z * 0.4; cz = Math.max(-1.2, Math.min(1.2, cz)); cx = Math.max(CAR_X0 + 0.4, Math.min(CAR_X1 - 0.4, cx));
+      camera.position.set(cx, 1.65, cz); camera.lookAt(pl.x, pl.seat >= 0 ? 0.9 : 1.0, pl.z); return;
+    }
+    if (tpvOn()) { tpvCamera(g, dt); fpR.visible = fpL.visible = caneFP.visible = false; return; }
     // 手
     const guard = pl.seat < 0 && (pl.braceHeld) && !g.over;
     const pa = pl.punchAnim > 0 ? 1 - pl.punchAnim / 0.3 : 0;
@@ -2285,6 +2367,7 @@
     const fa = finAnim > 0 ? 1 - finAnim / FIN_A : 0;
     fpR.visible = !!(pl.seat < 0 && (fa > 0 || !g.over && (guard || pa > 0 || (g.chikan && g.chikan.stage === 'fight')))) || (pl.waveT > 0 && !g.over);
     fpR.rotation.z = 0; fpR.rotation.x = 0; fpR.scale.setScalar(1);
+    caneFP.visible = !!(pl.buffs && pl.buffs.disguise) && pl.seat < 0 && !g.over && !fpR.visible; if (caneFP.visible) { const th = 0.42 * Math.tan(camera.fov * Math.PI / 360); caneFP.position.set(Math.min(0.2, th * camera.aspect * 0.55), -th * 0.62 + (moving ? Math.abs(Math.sin(bobT)) * 0.03 : 0), -0.42); } // 縦画面でも右下に見えるように
     if (fa > 0) { // ためて（下に引く）→ 突き上げる → 戻す
       const up = fa < 0.25 ? 0 : Math.min(1, (fa - 0.25) / 0.25), back = fa > 0.75 ? (fa - 0.75) / 0.25 : 0;
       const k = up * (1 - back);
@@ -2303,7 +2386,7 @@
   }
 
   // ================================================================ 画面
-  const screens = ['title', 'modes', 'howto', 'rank', 'ach', 'stat', 'videos', 'others', 'news', 'namegacha', 'tutask', 'pause', 'result', 'online', 'mpres'];
+  const screens = ['title', 'story', 'modes', 'howto', 'rank', 'ach', 'stat', 'videos', 'others', 'news', 'namegacha', 'tutask', 'pause', 'result', 'online', 'mpres'];
   let backTo = 'title';
   function show(id) {
     for (const s of screens) $(s).classList.toggle('hidden', s !== id);
@@ -2607,13 +2690,13 @@
     $('modeList').innerHTML = `<button class="btn sub2" id="bTune">🎛 感度・ボタン調整</button><p class="modeinfo">練習乗車（体力が減らない）で、視点の感度・移動スティック・ボタンの位置と大きさを試しながら決める</p>`
       + `<h3 style="margin:10px 0 4px">🤖 CPU 戦（生き残り）</h3><div class="cpuRow">${[1, 2, 3].map((l) => `<button class="btn sub2" data-cpu="${l}">${['', '🟢 初級', '🟡 中級', '🔴 上級'][l]}${profile.cpuWin && profile.cpuWin[l] ? ' 🏆' : ''}</button>`).join('')}</div><p class="modeinfo">CPU 3 人と 7 駅。倒れたら即脱落。最後の 1 人になるか、終点で生き残った人の中で徳がいちばん多ければ勝ち。上級の CPU は弱ったライバルにトドメを刺しにくる</p>` + `<button class="btn sub2" data-mode="bossrush">${todayKey() <= NEW_UNTIL ? '<span class="newb">NEW</span>' : ''}⚠ ボス駅ラッシュ</button><p class="modeinfo">毎駅がボス駅。倒れるまでに、いくつクリアできるか${profile.bests.bossrush ? '・ベスト ' + profile.bests.bossrush : ''}</p>` + `<button class="btn sub2" data-mode="rookie">🔰 見習い乗車</button><p class="modeinfo">体力がへりにくい・最初のボス駅はおそめ（ランキングなし）</p>` + `<button class="btn sub2" data-mode="practice">${todayKey() <= NEW_UNTIL ? '<span class="newb">NEW</span>' : ''}🔰 練習乗車</button><p class="modeinfo">体力・精神が減らない（操作やボタンの位置を試すのにも）。連行されても続く。まずは慣れたい人に（最終ボス駅は本番だけ・ランキングなし・経験値は少なめ）</p>` + $('modeList').innerHTML;
     // ボス駅テスト（作者のお試し用）：claude.ai 版か ?bosstest=1 か開発者の名前のときだけ
-    if (inClaude || /[?&]bosstest=1\b/.test(location.search) || /ROBIT/.test(profile.name || '')) {
+    if (inClaude || BETA || /[?&]bosstest=1\b/.test(location.search) || /ROBIT/.test(profile.name || '')) {
       const B = SW.BOSS, tierJ = ['イベント', '初級', '中級', '最終'];
       $('modeList').innerHTML += '<h3 style="margin:12px 0 4px">🔄 環状線（試作・今日の並びで 12 駅 1 周・ランキングなし）</h3><div class="btest"><button class="btn sub2" data-loopcpu="1">🔄 環状線（🤖 CPU が乗ってくる）</button><button class="btn sub2" data-mode="loop">🔄 環状線（ひとり）</button></div>'
         + '<h3 style="margin:12px 0 4px">🧪 座り方の案内のお試し（はじめての 1 回目と同じ・ランキングなし）</h3><div class="btest"><button class="btn sub2" data-mode="guidetest">🔰 座り方の案内を見る</button></div>'
         + '<h3 style="margin:12px 0 4px">🧪 ボス駅テスト（毎駅がボス駅・倒れない・ランキングなし）</h3><div class="btest">'
         + '<button class="btn sub2" data-mode="bosstest:all">全部を順番に</button>'
-        + Object.keys(B).sort((a, b) => (B[a].tier || 9) - (B[b].tier || 9)).map((k) => `<button class="btn sub2" data-mode="bosstest:${k}">${tierJ[B[k].tier]}：${B[k].name}${B[k].off ? '（休み）' : ''}</button>`).join('') + '</div>'
+        + Object.keys(B).sort((a, b) => (B[a].tier || 9) - (B[b].tier || 9)).map((k) => `<button class="btn sub2" data-mode="bosstest:${k}">${tierJ[B[k].tier]}：${B[k].name}${B[k].ev ? '（イベント）' : B[k].off ? '（休み）' : ''}</button>`).join('') + '</div>'
         + '<h3 style="margin:12px 0 4px">📅 今日のルールのお試し（ランキングなし）</h3><div class="btest">' + SW.DAILY_RULES.map((r) => `<button class="btn sub2" data-mode="ruletest:${r.key}">${r.icon} ${r.name}</button>`).join('') + '</div>';
     }
     $('modeList').querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.mode)));
@@ -2625,6 +2708,7 @@
     for (const [, H] of humans) disposeHuman(H); humans.clear();
     for (const [, m] of itemMeshes) scene.remove(m); itemMeshes.clear();
   }
+  let shownFairTip = false; // ランキングで能力値が 20 までになる知らせ（1 回だけ）
   function startGame(mode, resume) {
     // 一人プレイの途中保存（オンラインに飛んだとき）があれば、新しく始める前に確かめる
     if (!resume && loadSave() && !confirm('保存してある続き（' + loadSave().desc + '）は消えます。新しく始めますか？')) return;
@@ -2643,21 +2727,23 @@
     if (rkTrain >= 0) mode = 'ranked';
     const seed = mode === 'daily' ? dailySeed() : rkTrain >= 0 ? rkSeed(weekKey(), rkTrain) : (Math.random() * 1e9) | 0;
     const bossTest = mode.startsWith('bosstest:') ? mode.slice(9) : null; // ボス駅テスト（ランキングには載らない）
+    const storyId = mode.startsWith('story:') ? +mode.slice(6) : 0, storyS = storyId ? SW.storyDef(storyId) : null; todForce = storyS && storyS.tod || null; // 📖 ストーリー
+    if (storyId) mode = 'normal';
     const practice = mode === 'practice'; // 練習乗車：たちっぱ線と同じ路線で、倒れない
     const bossRush = mode === 'bossrush'; // ボス駅ラッシュ：倒れるまで毎駅がボス駅
     const mikiwame = mode === 'mikiwame'; // 見極め線：しぐさだけで降りる人を読む（カード・悪者・落とし物・スキルなし）
     const ruleTest = mode.startsWith('ruletest:') ? SW.DAILY_RULES.find((r) => r.key === mode.slice(9)) : null; // ルールのお試し（開発者用・ランキングなし）
     const rule = mode === 'daily' ? SW.dailyRule(todayKey()) : ruleTest; // 今日のダイヤの特別ルール
-    G = resume ? SW.loadGame(resume.d) : SW.create({ seed, mode: bossTest || bossRush ? 'endless' : practice || ruleTest || mikiwame || mode === 'ranked' || mode === 'classic' ? 'normal' : mode, classic: mode === 'classic', bossTest, bossRush, practice, mikiwame, rules: rule ? [rule.key] : [], bal2: BAL2, loop: loopSel ? { day: todayKey() } : null, seatGuide: guideTest || (mode === 'normal' && !rookieSel && !(profile.plays || 0)), ease: (mode === 'normal' || mode === 'daily') && !rookieSel && (profile.earlyFail || 0) >= 2, newbie: (mode === 'normal' || mode === 'daily') && !resume && (profile.plays || 0) < 10, tells: (profile.plays || 0) < 3 || guideTest, stats: profile.st, statCap: mode === 'normal' || mode === 'classic' || mode === 'daily' || mode === 'hard' || mode === 'jiji' || mode === 'mikiwame' || mode === 'ranked' ? SW.STAT_CAP_FAIR : SW.STAT_CAP_TOTAL });
+    G = resume ? SW.loadGame(resume.d) : SW.create({ story: storyId || undefined, seed, mode: bossTest || bossRush ? 'endless' : practice || ruleTest || mikiwame || mode === 'ranked' || mode === 'classic' ? 'normal' : mode, classic: mode === 'classic', bossTest, bossRush, practice, mikiwame, rules: rule ? [rule.key] : [], bal2: BAL2, loop: loopSel ? { day: todayKey() } : null, seatGuide: guideTest || (mode === 'normal' && !storyId && !rookieSel && !(profile.plays || 0)), ease: (mode === 'normal' || mode === 'daily') && !storyId && !rookieSel && (profile.earlyFail || 0) >= 2, newbie: (mode === 'normal' || mode === 'daily') && !storyId && !resume && (profile.plays || 0) < 10, tells: (profile.plays || 0) < 3 || guideTest, stats: profile.st, statCap: !storyId && (mode === 'classic' || mode === 'daily' || mode === 'hard' || mode === 'jiji' || mode === 'mikiwame' || mode === 'ranked' )? SW.STAT_CAP_FAIR : SW.STAT_CAP_TOTAL });
     if (bossTest && !resume) { // 🧪 ボス駅テスト：最初の駅の分を早送りして、ボス駅に着く 5 秒前から（2026-11-17・本人）。予告（着く 9 秒前）の知らせは残す
       const T = SW.C.T_TRAVEL;
       for (let i = 0; i < 30 * 120 && !(G.phase === 'travel' && G.phaseT >= T - 5); i++) { SW.update(G, 1 / 30, {}); if (!(G.phase === 'travel' && G.phaseT > T - 10)) G.events.length = 0; }
       G.player.stamina = SW.C.MAX_STAMINA; G.player.mind = 100;
     }
-    G.modeName = bossTest ? 'bosstest' : ruleTest ? 'ruletest' : guideTest ? 'guidetest' : loopSel ? 'loop' : mode;
+    G.modeName = storyId ? 'story:' + storyId : bossTest ? 'bosstest' : ruleTest ? 'ruletest' : guideTest ? 'guidetest' : loopSel ? 'loop' : mode;
     G.rkTrain = rkTrain; G.rkWeek = resume ? resume.meta.rkWeek : weekKey();
     // 見習い乗車：はじめての 1 回だけ体力がへりにくい（ランキング・リプレイには載らない）
-    G.rookie = resume ? !!resume.meta.rookie : rookieSel || (mode === 'normal' && (profile.plays || 0) < ROOKIE_N && !profile.rookieOff);
+    G.rookie = resume ? !!resume.meta.rookie : rookieSel || (mode === 'normal' && !storyId && (profile.plays || 0) < ROOKIE_N && !profile.rookieOff);
     if (rookieSel) G.modeName = 'rookie';
     if (G.rookie && !resume && G.bossAt) { // 見習い乗車：はじめのボス駅（初級）は 5 駅目から（2026-11-12：はじめての人の多くが 2〜3 駅目で倒れていた）
       for (const st of Object.keys(G.bossAt).map(Number)) if (SW.BOSS[G.bossAt[st]] && SW.BOSS[G.bossAt[st]].tier === 1 && st < 5) { const k = G.bossAt[st]; delete G.bossAt[st]; if (!G.bossAt[5] && !G.bossAt[6]) G.bossAt[5] = k; }
@@ -2667,6 +2753,7 @@
     G.moments = []; SHOT.url = null; SHOT.raw = null; SHOT.p = 0; SHOT.pending = null;
     G.rule = rule; $('ruleTag').textContent = rule ? rule.icon + ' ' + rule.name : ''; $('ruleTag').classList.toggle('hidden', !rule);
     inp.yaw = G.player.yaw; inp.pitch = 0; endT = 0; pendingResult = false; eyeH = 1.6;
+    applyTod(); // 窓の外の時間帯（遊びはじめの時刻）
     state = 'play'; show(null); showInapp(false);
     $('hud').classList.remove('hidden');
     if (isTouch) $('touch').classList.remove('hidden');
@@ -2679,16 +2766,18 @@
       if (!noLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
     }
     if (isTouch && isPortrait()) setTimeout(() => { if (state === 'play' && isPortrait()) addToast('📱 スマホを横にすると遊びやすいよ', 'warn'); }, 4000);
-    if (!G.rookie && !BAL2 && !resume) recStart(mode); else REC = null; // 続きからのときはリプレイなし
+    if (!G.rookie && !BAL2 && !resume && !storyId) recStart(mode); else REC = null; // 続きからのときはリプレイなし
     document.body.classList.toggle('nosk', mikiwame);
     if (resume) { addToast('▶ 続きから再開：' + resume.desc, 'good'); showAnn(G.ann); return; }
     if (G.rookie && !rookieSel && !profile.rookieOff) setTimeout(() => { if (G && G.rookie && state === 'play') addToast('すぐ本番にしたいときは、一時停止の「🚃 本番にする」から', 'info'); }, 4000);
     if (G.rookie) addToast(rookieSel ? '🔰 見習い乗車：体力がへりにくい・最初のボス駅はおそめ（ランキングには載りません）' : '🔰 見習い乗車（' + ((profile.plays || 0) + 1) + '/' + ROOKIE_N + '回目）：体力がへりにくい（ランキングには載りません）', 'good');
+    if (!resume && G.player.st && SW.statSum(profile.st || {}) > SW.STAT_CAP_FAIR && SW.statSum(G.player.st) === SW.STAT_CAP_FAIR && !shownFairTip) { shownFairTip = true; addToast('⚖ このモードは腕の勝負なので、能力値は合計 ' + SW.STAT_CAP_FAIR + ' まで効きます（たちっぱ線・ストーリー・イベントでは全部効く）', 'info'); }
     if (rule) { addToast('📅 今日のルール「' + rule.icon + ' ' + rule.name + '」：' + rule.desc, 'warn'); track('今日のルール：' + rule.name + '：出発'); }
     document.body.classList.toggle('nosk', mikiwame);
     if (mikiwame) addToast('👀 見極め線：様子のカードはなし。しぐさだけで降りる人を読もう。座れたら次の駅で席を譲って、また読む', 'good');
     if (bossRush) addToast('⚠ ボス駅ラッシュ：毎駅がボス駅！ 倒れるまで、いくつクリアできるか', 'warn');
     if (rkTrain >= 0) addToast('🏅 ランク線：今週の電車 No.' + (rkTrain + 1) + '。同じ電車を走った、レートの近い人と点数で勝負', 'good');
+    if (storyS) { addToast((storyS.id > 100 ? '🎉 ' + storyS.icon + ' ' + storyS.name : '📖 ステージ' + storyS.id + '「' + storyS.name + '」') + '：' + storyS.intro, 'good'); setTimeout(() => { if (G && G.story === storyS.id && state === 'play') addToast('🎯 お題：' + storyS.odai.label + '　🏁 目標 ' + storyS.score + ' 点　💡 ' + storyS.how, 'info'); }, 3500); showAnn(G.ann); return; }
     if (practice) addToast('🔰 練習乗車：体力・精神は減りません。操作やボタンの位置を試すのにも（ランキングには載りません）', 'good');
     else if (mode !== 'tutorial') addToast(mode === 'daily' ? '📅 今日のダイヤ：今日はみんな同じ乗客・同じ揺れ' : 'たちっぱ線へようこそ。降りそうな人の前に立て！', 'good');
     showAnn(G.ann);
@@ -2856,7 +2945,7 @@
   }
   // ================================================================ 一人プレイの途中保存と、募集中のオンライン部屋のお知らせ
   // 一人で遊んでいるときに「だれでも入れる」部屋が募集中なら、上にお知らせを出す。参加すると、今の一人プレイは保存して、あとで「▶ 続きから」で再開できる
-  const SAVE_KEY = 'suwaritai.save';
+  const SAVE_KEY = BETA ? 'suwaritai.beta.save' : 'suwaritai.save';
   function loadSave() { try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return v && Date.now() - v.at < 86400000 ? v : null; } catch (e) { return null; } }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
   function saveSolo() {
@@ -3101,7 +3190,8 @@
     $('startBox').classList.toggle('lk', L);
     $('bLoop').classList.toggle('main', !L); $('bLoop').classList.toggle('locked', L); // たちっぱ線はいつも緑の大きなボタン（mainG）
     $('bLoop').innerHTML = L ? '🔒 環状線<span class="beta">β 調整中</span><small class="md">（あと ' + n + ' 回で解放）</small>' : LN.n > 0 ? '🔄 環状線<span class="beta">β 調整中</span><small class="md lnow">🟢 いま ' + LN.n + ' 人が乗っています</small>' : '🔄 環状線<span class="beta">β 調整中</span><small class="md">' + (LOOP_JOIN_ON ? '（CPU・プレイヤー乱入モード）' : '（CPU といっしょ・乱入は調整中）') + '</small>'; // 2026-11-16・本人：たちっぱ線（一人モード）と形をそろえる
-    $('bStart').innerHTML = '🚃 たちっぱ線'; // 2026-11-22・本人：たちっぱ線だけになったので「（一人モード）」「おすすめ」はいらない
+    $('bStart').innerHTML = '🚃 たちっぱ線';
+    $('storyPill').textContent = evOpenList().length ? '🎉 ' + evOpenList()[0].icon + ' ' + evOpenList()[0].name : '★' + storyTotal() + ' / ' + SW.STORY.length * 3; // イベント中はイベントの名前 // 2026-11-22・本人：たちっぱ線だけになったので「（一人モード）」「おすすめ」はいらない
   }
   $('bLoop').addEventListener('click', () => {
     const n = loopLeft();
@@ -3280,10 +3370,16 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
-    { d: '2026-12-01', t: 'はじめのうちは体力が減りにくくなった', items: [
-      '🔰 遊びはじめ（10 回目まで）は、最初の数駅の体力の減りがゆるやか。カルマもたまりにくい',
-      '🐒 動物を追い払いやすくした（つり革にぶら下がるサルにも照準が合う）',
-      '🚶 立っている人にぶつかりにくくした',
+    { d: '2026-12-01', t: '❄ 冬のアップデート：ストーリー・年末イベント・座ってできること', items: [
+      '🍻 年末イベント「忘年会の終電」（12/31 まで）。ホームの「📖 ストーリー」から',
+      '📖 ストーリーモード：短いステージで ☆3 をめざす。☆1 でも次へ進める',
+      '🪑 座っているあいだに：🦵 走って逃げる泥棒に足をかける・🎒 荷物を持ってあげる・😪 もたれかかる隣の人・💬 話しかけてくる人・🪟 窓の外の景色',
+      '👴 変装すると、本当にお年寄りの姿に（杖つき）。🎥 右上のボタンで 3人称にも',
+      '👀 じっと見てくる人・😤 イライラの人・🗣 愚痴る 2 人組が乗ってくるように',
+      '🎯 落とし物を悪者に投げると一撃（落とし物はこわれる）。🥤 エナドリは飲むたびに値段が倍・30 秒休み',
+      '🫸 人を押しのけても精神が減らなくなった。窓の外は遊ぶ時刻で朝・昼・夕方・夜に',
+      '💪 能力値は全部 10（合計 60）まで。たちっぱ線・ストーリー・イベントでは全部効く（今日のダイヤ・見極め線・オンラインは 20 まで）',
+      '🔰 遊びはじめ（10 回目まで）は体力が減りにくい・🐒 サルにも照準が合う・🚶 立っている人にぶつかりにくく',
     ] },
     { d: '2026-11-24', t: '作者の新作「オイコシタイ！」も遊べます', items: [
       '🌙 夜道で前を歩く人を、怖がらせずに追いこすバカゲー。結果画面の下と遊び方の「作者の別ゲーム」から遊びに行けます',
@@ -3333,7 +3429,7 @@
       '🎭 しぐさ：掲示板チラ見・時計・荷物をまとめる「ふり」。座って降りるふりをすると、ライバルが前で待ちぼうけ',
       '👊 ライバルを倒すとスコア +150。🚨 殴られたら 20 秒以内にドア横の非常通報ボタンで、殴った人を連行！ 🎥 倒されたらキルカメラ・倒した相手の視点で見続けられる',
       '👶 12 駅に 1 回、ベビーカーが乗ってくる。赤ちゃんをいちばん先に笑わせた人はカルマ全回復',
-      '😇 良い人度：善行を積むほど、お年寄りが寄ってくる（譲れば徳）。🫸 精神をけずって人を押しのけて進める',
+      '😇 良い人度：善行を積むほど、お年寄りが寄ってくる（譲れば徳）。🫸 立っている人は押しのけて進める',
       '🎬 フレンド戦・共闘・レート戦の試合は、ランキングの「🎬 みんなの試合」でリプレイが見られる。フレンド戦は倒れてもスコア半分からやり直し',
       '🕵 変装した駅員に強制どかしを見られたら、その場で連行（メガネで見破れる）。まわりの人数でカルマが増えるのはやめました',
       '🐧 動物園前のペンギンが子連れに！ 人の足が生えていたのを直しました（座ると赤ちゃんはお母さんの膝の上）',
@@ -3412,6 +3508,25 @@
   $('bOthers').addEventListener('click', () => { backTo = 'title'; show('others'); track('作者の別のゲームを開いた'); }); // 2026-11-24・本人
   $('bDaily').addEventListener('click', () => startGame('daily'));
   $('bMiki').addEventListener('click', () => startGame('mikiwame'));
+  // 📖 ストーリー（2026-12-01・本人）：ステージを選ぶ画面。前のステージを ☆1 以上でクリアすると次が開く
+  function storyStarsTxt(n) { return '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>'; }
+  function storyTotal() { const P = profile.story || {}; return SW.STORY.reduce((a, S) => a + (P[S.id] || 0), 0); }
+  // 🎉 期間限定のイベントステージ：期間中だけ出す（claude.ai のお試し版と ?event=all は全部）
+  function evOpen(S, d) { const md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return S.from <= S.to ? md >= S.from && md <= S.to : md >= S.from || md <= S.to; }
+  function evOpenList() { const all = BETA || /[?&]event=all\b/.test(location.search) || (window.claude && window.claude.use); return SW.STORY_EV.filter((S) => all || evOpen(S, new Date())); }
+  function storyScreen() {
+    const P = profile.story || {}, evs = evOpenList();
+    const evHtml = evs.length ? '<h3 style="margin:4px 0 6px;color:#ffd447">🎉 期間限定イベント</h3>' + evs.map((S) => { const n = P[S.id] || 0; return `<button class="btn sub2 stg ev" data-st="${S.id}"><b>${S.icon} ${S.name}</b><span class="sts">${n ? storyStarsTxt(n) : 'NEW'}</span><small>${S.intro}</small><small>🎯 お題：${S.odai.label}　🏁 目標 ${S.score} 点　📅 ${+S.to.slice(0, 2)}/${+S.to.slice(3)} まで</small></button>`; }).join('') + '<h3 style="margin:10px 0 6px">📖 ストーリー</h3>' : '';
+    $('storyList').innerHTML = evHtml + SW.STORY.map((S, i) => {
+      const open = i === 0 || (P[SW.STORY[i - 1].id] || 0) >= 1, n = P[S.id] || 0;
+      return open ? `<button class="btn sub2 stg" data-st="${S.id}"><b>${S.icon} ステージ${S.id}「${S.name}」</b><span class="sts">${n ? storyStarsTxt(n) : 'NEW'}</span><small>${S.intro}</small><small>🎯 お題：${S.odai.label}　🏁 目標 ${S.score} 点</small></button>`
+        : `<button class="btn sub2 stg lock" disabled><b>🔒 ステージ${S.id}</b><small>前のステージをクリアすると開く</small></button>`;
+    }).join('') + '<p class="small" style="color:var(--sub)">🚧 続きのステージは準備中</p>';
+    $('storyList').querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => startGame('story:' + b.dataset.st)));
+    backTo = 'title'; show('story'); track('ストーリー：ステージを選ぶ画面');
+  }
+  $('bStory').addEventListener('click', storyScreen);
+  if (BETA) { const t = document.createElement('div'); t.textContent = '🧪 テスト版（ランキング・オンラインなし／記録は本番と別）'; t.style.cssText = 'position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:60;font-size:11px;font-weight:800;color:#3a2600;background:#ffd447;border-radius:8px;padding:2px 8px;pointer-events:none;white-space:nowrap'; document.body.appendChild(t); }
   // ひとりのレート戦（ランク線）は 2026-11-11 にホームから外した（startRanked などのしくみは残してある）
   $('bModes').addEventListener('click', () => { backTo = 'title'; renderModes(); show('modes'); });
   $('bHow').addEventListener('click', () => { backTo = 'title'; show('howto'); track('遊び方を開いた'); });
@@ -3461,8 +3576,8 @@
     const L = myLevel(), st = myStats(), free = freePoints();
     $('stLv').textContent = 'Lv.' + L.lv;
     $('stXp').style.width = (L.into / L.need * 100).toFixed(1) + '%';
-    $('stXpTxt').textContent = '経験値 ' + L.into + ' / ' + L.need + '　レベルが上がるごとに 1 ポイント（最大 ' + SW.STAT_CAP_TOTAL + '）';
-    $('stFree').textContent = (free > 0 ? '🎁 のこり ' + free + ' ポイント' : '合計 ' + SW.statSum(st)) + '　※ランキング・オンラインは合計 ' + SW.STAT_CAP_FAIR + ' まで';
+    $('stXpTxt').textContent = '経験値 ' + L.into + ' / ' + L.need + '　レベルが上がるごとに 1 ポイント（最大 ' + SW.STAT_CAP_TOTAL + '・全部 10 まで）';
+    $('stFree').textContent = (free > 0 ? '🎁 のこり ' + free + ' ポイント' : '合計 ' + SW.statSum(st)) + '　※🚃 たちっぱ線・📖 ストーリー・🎉 イベントなどは全部効く（やり込みが強さに）。📅 今日のダイヤ・👀 見極め線・🌐 オンラインなどは、みんな同じ条件で腕の勝負なので合計 ' + SW.STAT_CAP_FAIR + ' まで';
     const sel = SW.STATS.find((d) => d.key === statSel) || SW.STATS[0];
     $('stDesc').textContent = sel.icon + ' ' + sel.name + '：' + sel.desc;
     $('stList').innerHTML = SW.STATS.map((d) => `<div class="strow${d === sel ? ' sel' : ''}" data-s="${d.key}"><span>${d.icon} ${d.name}</span><button data-k="${d.key}" data-d="-1" ${st[d.key] <= 0 ? 'disabled' : ''}>−</button><b>${st[d.key]}</b><button data-k="${d.key}" data-d="1" ${st[d.key] >= SW.STAT_MAX || free <= 0 ? 'disabled' : ''}>＋</button></div>`).join('');
@@ -3480,6 +3595,9 @@
   $('bStat').addEventListener('click', () => { backTo = 'title'; renderStat(); show('stat'); track('ステータスを開いた'); });
   updateLvBadge();
   $('bRank').addEventListener('click', () => { backTo = 'title'; show('rank'); setRankTab(rankTab); track('ランキングを開いた'); });
+  $('tpvBtn').addEventListener('click', () => { TPVP = !TPVP; profile.tpvP = TPVP ? 1 : 0; saveProfile(); camYaw = null; $('tpvBtn').textContent = TPVP ? '👁' : '🎥'; addToast(TPVP ? '🎥 3人称にした（もう一度押すと 1人称）' : '👁 1人称にもどした', 'info'); track(TPVP ? '遊ぶとき3人称にした' : '遊ぶとき1人称にもどした'); });
+  $('tpvBtn').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
+  $('tpvBtn').textContent = profile.tpvP ? '👁' : '🎥';
   $('pauseBtn').addEventListener('click', () => pause());
   $('pauseBtn').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
   // 片手モードは 2026-11-11 にやめた（本人：微妙）。前に選んでいた人の設定も消す
@@ -3589,6 +3707,18 @@
     const askE = !askPoll && !askQ && !!g.eyeSeen && !profile.ePoll && !RP.active;
     $('ePoll').classList.toggle('hidden', !askE); if (askE) track('アンケート：観察力のカード：出した');
     $('bRetry').textContent = mode === 'practice' ? '🚃 本番に挑戦！' : 'もう一回乗る';
+    if (g.story) { // 📖 ストーリー：☆ と次のステージ
+      const S = SW.storyDef(g.story), st = SW.storyStars(g), P = profile.story = profile.story || {}, was = P[S.id] || 0;
+      if (st.n > was) P[S.id] = st.n; saveProfile();
+      const nx = SW.STORY.indexOf(S) >= 0 ? SW.STORY[SW.STORY.indexOf(S) + 1] : null; // イベントステージには「次」はない
+      $('rText').innerHTML = `<b>${S.id > 100 ? '🎉 ' + S.icon + ' ' + esc(S.name) : '📖 ステージ' + S.id + '「' + esc(S.name) + '」'}</b><div class="stStars">${storyStarsTxt(st.n)}</div>`
+        + `<span class="stChk">${st.clear ? '✅' : '⬜'} ☆1 クリア（倒れずに着く）<br>${st.odai && st.clear ? '✅' : '⬜'} ☆2 お題：${esc(S.odai.label)}<br>${st.score && st.clear ? '✅' : '⬜'} ☆3 目標 ${S.score} 点</span>`
+        + (st.n > was && was ? '<br><b style="color:#ffd447">☆ 記録更新！</b>' : '')
+        + (S.id > 100 ? '' : st.n >= 1 && nx ? `<br><button class="btn main" id="bStoryNext" style="margin-top:8px">▶ 次のステージ「${esc(nx.name)}」へ</button>` : st.n >= 1 ? '<br><b>🎉 いまあるステージは全部クリア！ 続きは準備中</b>' : '<br><span class="small" style="color:var(--sub)">☆1（倒れずに着く）で次のステージが開きます</span>');
+      const nb = $('bStoryNext'); if (nb) nb.onclick = () => startGame('story:' + nx.id);
+      $('bRetry').textContent = 'もう一回このステージ';
+      track(S.id > 100 ? 'イベント：' + S.name + '：☆' + st.n : 'ストーリー：ステージ' + S.id + '：☆' + st.n);
+    }
     // すぐ倒れた（3 駅目まで）はじめのころの人にだけ、見習い乗車をすすめる（2026-11-13：はじめの 3 回の見習い乗車をやめたかわり）
     const rkTip = mode === 'normal' && !g.rookie && r.cause !== 'clear' && Math.min(s.stations, SW.lastStation(g)) <= 3 && (profile.plays || 0) <= 10;
     $('rkRow').classList.toggle('hidden', !rkTip);
@@ -3846,7 +3976,7 @@
   };
   const FB_VER = '10.12.2';
   const inClaude = !!(window.claude && window.claude.use);
-  const fbAllowed = !inClaude && /^https?:$/.test(location.protocol) && !/[?&]rank=off/.test(location.search);
+  const fbAllowed = !inClaude && !BETA && /^https?:$/.test(location.protocol) && !/[?&]rank=off/.test(location.search);
   let DB = null, myId = null, rankTab = 'nday', fbWait = null;
   (async function initClaude() {
     try {
@@ -3970,6 +4100,7 @@
       const b = $('rookieOff'); if (b) b.onclick = () => { profile.rookieOff = true; saveProfile(); b.outerHTML = '<b>次から本番（ランキングに載ります）！</b>'; track('見習い乗車をやめた'); };
       return;
     }
+    if (/^story:/.test(R.mode)) { $('rRank').textContent = '📖 ストーリーはランキングには載りません'; return; }
     if (R.mode === 'mikiwame') { const rec = REC && REC.done ? REC : null; REC = null; if (!DB && fbAllowed) submitMk(R, rec); return; }
     if (R.mode === 'ranked') { const rec = REC && REC.done ? REC : null; REC = null; if (!DB && fbAllowed) submitRanked(R, rec); return; } // 見極め線は自分のランキング（今週・歴代）
     const hid = R.mode === 'hard' || R.mode === 'jiji'; // 隠しモード（🔥 満員地獄・👴 敬老の日）：歴代だけのランキング
@@ -4591,7 +4722,7 @@
   // ================================================================ 自分のリプレイ（手もとに残す）とダイジェスト動画
   // 遊び終わるたびに、その回の記録を残す（ランキングに載らなくても見られる）。前回の分はこの端末に 1 つだけ保存（suwaritai.myrp）
   let MYRP = null;
-  const MYRP_KEY = 'suwaritai.myrp';
+  const MYRP_KEY = BETA ? 'suwaritai.beta.myrp' : 'suwaritai.myrp';
   function myRpKeep(g) {
     if (!REC || REC.fr.length < 10 || !lastResult) { $('bMyRp').classList.add('hidden'); return; }
     REC.done = true;
@@ -6033,21 +6164,31 @@
   }
   // ---- 3 人称視点（リプレイと観戦だけ）：見ている人の体を出して、カメラをうしろ上に置く
   let TPV = !!profile.tpv, selfH = null, selfHD = null, camYaw = null;
-  const tpvOn = () => (TPV && (RP.active || (MP.active && MP.spect))) || !!window.__tpvForce; // __tpvForce：見た目を確かめる用
+  const tpvWatch = () => (TPV && (RP.active || (MP.active && MP.spect))) || !!window.__tpvForce;
+  let TPVP = !!profile.tpvP; // 遊ぶときの 3 人称（リプレイ・観戦の TPV とは別に覚える）
+  const tpvOn = () => tpvWatch() || (TPVP && state === 'play' && !RP.active && !(MP.active && MP.spect)); // 🎥 遊んでいるときも 3 人称にできる（2026-12-01・本人）。画面右上の 🎥／キーボードの V // __tpvForce：見た目を確かめる用
   function setTpv(on) {
     TPV = on; profile.tpv = on ? 1 : 0; saveProfile(); camYaw = null;
-    document.body.classList.toggle('tpv', tpvOn());
+    document.body.classList.toggle('tpv', tpvWatch());
     for (const id of ['rpTpv', 'spTpv']) if ($(id)) $(id).textContent = on ? '👁 1人称' : '🎥 3人称';
     track(on ? '3人称で見た' : '1人称にもどした');
   }
+  // 👴 変装の姿（2026-12-01・本人：本当におじいさん・おばあさんに見えるように）。腰を曲げて杖をつく（poseHuman の H.disg）
+  function buildDisg(id, fem, top) {
+    const H = buildHuman(fakePerson(id, { type: 'elderly', female: fem, h: 1.52, look: { top, bottom: fem ? '#5a4a52' : '#4a4a4a', skin: '#e9c3a3', hair: '#f4f4f4', hairStyle: fem ? 'bob' : 'short', glasses: true, mask: false, bag: false, tie: null, topName: '' } }));
+    const h = H.h, wood = lam('#6b4a2b');
+    const cane = new T3.Mesh(new T3.CylinderGeometry(0.014, 0.014, 0.78, 6), wood); cane.position.y = -h * 0.155 - 0.36; H.armR.el.add(cane);
+    const crook = new T3.Mesh(new T3.CylinderGeometry(0.014, 0.014, 0.1, 6), wood); crook.rotation.x = Math.PI / 2; crook.position.set(0, -h * 0.155 + 0.02, 0.04); H.armR.el.add(crook);
+    H.disg = true; return H;
+  }
   function updateSelfFig(g, dt, now) {
-    const on = tpvOn(); document.body.classList.toggle('tpv', on);
+    const on = tpvOn() || disgCut > 0; document.body.classList.toggle('tpv', tpvWatch() || disgCut > 0 || (on && g.player.seat >= 0)); // 座っているときの 3 人称は通路から映すので、照準は出さない // 照準を消すのは見ているときだけ（遊ぶときは照準を出す）
     if (!on) { if (selfH) selfH.root.visible = false; if (selfHD) selfHD.root.visible = false; return; }
     if (!selfH) selfH = buildHuman(fakePerson(-99, { h: 1.72, look: { top: '#e0703a', bottom: '#22252c', skin: '#f1c9a5', hair: '#1d1612', hairStyle: 'short', topName: 'オレンジ' } }));
     const b = g.player;
     // 変装（👴）しているあいだは、お年寄りの姿で映す
     const dis = !!(b.buffs && b.buffs.disguise);
-    if (dis && !selfHD) selfHD = buildHuman(fakePerson(-98, { type: 'elderly', h: 1.56, look: { top: '#8b7d6b', bottom: '#4a4a4a', skin: '#e9c3a3', hair: '#e2e2e2', hairStyle: 'short', glasses: true, mask: false, bag: false, tie: null, topName: '' } }));
+    if (dis && (!selfHD || selfHD.fem !== disgFem)) { if (selfHD) scene.remove(selfHD.root); selfHD = buildDisg(-98, disgFem, disgFem ? '#b0628a' : '#8a5a34'); selfHD.fem = disgFem; } // おじいさん・おばあさんは変装するたびにランダム
     const H = dis ? selfHD : selfH, fp = H.p;
     selfH.root.visible = false; if (selfHD) selfHD.root.visible = false;
     H.root.visible = !g.over || (g.result && g.result.cause === 'clear');
@@ -6066,6 +6207,12 @@
     if (camYaw == null) camYaw = pl.yaw;
     camYaw += angDiff(camYaw, pl.yaw) * Math.min(1, dt * 3);
     let cx, cz, cy, ty;
+    if (!tpvWatch() && pl.seat < 0) { // 遊んでいるとき（立っている）：右肩のうしろから、照準と同じ向きを見る（照準・ボタンがそのまま使える）
+      const fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw), rx = Math.cos(pl.yaw), rz = -Math.sin(pl.yaw), cp = Math.cos(pl.pitch);
+      cx = pl.x - fx * 1.9 * cp + rx * 0.42; cz = pl.z - fz * 1.9 * cp + rz * 0.42; cy = Math.min(1.92, eyeH + 0.3 - Math.sin(pl.pitch) * 1.9);
+      cz = Math.max(-1.2, Math.min(1.2, cz)); cx = Math.max(CAR_X0 + 0.4, Math.min(CAR_X1 - 0.4, cx));
+      camera.position.set(cx, cy, cz); camera.rotation.set(pl.pitch, pl.yaw, 0); return;
+    }
     if (pl.seat >= 0) { const s = g.seats[pl.seat]; cx = s.x + 0.9; cz = -Math.sign(s.z) * 0.35; cy = 1.75; ty = 1.05; }
     else { cx = pl.x + Math.sin(camYaw) * 1.55; cz = pl.z + Math.cos(camYaw) * 1.55; cy = 1.85; ty = 1.4; } // 手すり（高さ 1.98）より下
     cz = Math.max(-1.2, Math.min(1.2, cz)); cx = Math.max(CAR_X0 + 0.4, Math.min(CAR_X1 - 0.4, cx));
@@ -6104,7 +6251,7 @@
       }
       // 変装（👴）しているあいだは、お年寄りの姿にして名札も消す（ほかの乗客と見分けがつかない）
       const dis = !!(b.buffs && b.buffs.disguise) && !P.down;
-      if (dis && !A.HD) A.HD = buildHuman(fakePerson(-30 - i, { type: 'elderly', female: i % 2, h: 1.56, look: { top: ['#8b7d6b', '#a07d8c', '#7d8b74', '#8c8070'][i], bottom: '#4a4a4a', skin: '#e9c3a3', hair: '#d9d9d9', hairStyle: i % 2 ? 'bob' : 'short', glasses: true, mask: false, bag: false, tie: null, topName: '' } }));
+      if (dis && !A.HD) A.HD = buildDisg(-30 - i, i % 2, ['#8a5a34', '#b0628a', '#6b7d4a', '#7a5a8a'][i]); // ライバルの変装も、腰を曲げて杖をつく
       if (A.HD) A.HD.root.visible = dis;
       if (dis) { A.H.root.visible = false; A.tag.visible = false; const fd = A.HD.p; const k = Math.min(1, dt * 12); fd.x += (b.x - fd.x) * k; fd.z += (b.z - fd.z) * k; fd.ry = b.yaw + Math.PI; fd.state = b.seat >= 0 ? 'seated' : 'stand'; if (b.seat >= 0) { const s = g.seats[b.seat]; fd.x = s.x; fd.z = s.z; fd.ry = s.side > 0 ? Math.PI : 0; } poseHuman(A.HD, g, dt, now); return; }
       const fp = A.H.p;
