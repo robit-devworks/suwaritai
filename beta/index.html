@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="ja">
+<head><script>window.SW_BETA=1</script><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>スワリタイ！</title>
+<meta name="description" content="降りる人を見極めて座れ！善行で徳を積み、カルマに気をつけろ。電車FPSバカゲー。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="スワリタイ！ 〜降りる人を見極めろ〜">
+<meta property="og:description" content="降りる人を見極めて座れ！善行で徳を積み、カルマに気をつけろ。ブラウザですぐ遊べる電車FPSバカゲー。">
+<meta property="og:url" content="https://robit-devworks.github.io/suwaritai/">
+<meta property="og:image" content="https://robit-devworks.github.io/suwaritai/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0e1116">
+<!-- ホーム画面に追加すると、ブラウザのバーなしの全画面で遊べる（iPhone は全画面のボタンが使えないため） -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="スワリタイ">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+#startBox{display:flex;flex-direction:column;gap:5px}
+#startBox .sbw{position:relative;display:flex}
+#startBox.lk .sbLoop{order:2} /* 環状線がロック中は、いちばん下（2026-11-18・本人：ふだんはたちっぱ線が 1 番目・環状線が 2 番目） */
+#startBox .btn.locked{opacity:.75;font-size:.85em!important}
+#startBox .sbw>.btn{flex:1;min-width:0;padding-right:58px!important;padding-left:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#startBox .rq{position:absolute;right:7px;top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;width:48px;height:calc(100% - 12px);max-height:46px;min-height:30px;border-radius:10px;border:1px solid rgba(255,255,255,.45);background:rgba(10,12,18,.45);color:#fff;font-weight:900;font-size:15px;line-height:1;padding:0;cursor:pointer}
+#startBox .rq small{font-size:9px;font-weight:800;margin-top:2px}
+#startBox .sbw>.btn{text-align:left!important;justify-content:flex-start!important;padding-left:16px!important} /* 2026-11-16・本人：左揃え */
+#joinWait.plat{inset:auto;top:calc(env(safe-area-inset-top,0px) + 54px);left:50%;transform:translateX(-50%);width:min(92vw,380px);background:none;padding:0;pointer-events:none}#joinWait.plat .jwc{pointer-events:auto;padding:10px 12px;background:rgba(23,27,36,.92)}#joinWait.plat .jwc p{margin:4px 0 6px;font-size:13px}#joinWait.plat .jwc .btn{margin:0;padding:6px 10px;font-size:13px}#joinWait{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(6,8,14,.72);padding:16px}#joinWait .jwc{max-width:360px;width:100%;background:#171b24;border:2px solid #ff8a3d;border-radius:18px;padding:18px 16px;text-align:center;color:#fff}#joinWait b{font-size:19px;color:#ffd447}#joinWait p{margin:10px 0;font-size:15px;line-height:1.5}#joinWait small{color:#b8bdc8;font-size:12px}#joinWait .jwd{display:flex;gap:8px;justify-content:center;margin:6px 0 12px}#joinWait .jwd i{width:10px;height:10px;border-radius:50%;background:#ff8a3d;animation:jwb 1s infinite ease-in-out}#joinWait .jwd i:nth-child(2){animation-delay:.15s}#joinWait .jwd i:nth-child(3){animation-delay:.3s}@keyframes jwb{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-6px)}}
+
+@media (max-height:720px){ html:not(.pland) #title #bLand{display:none} }
+@media (max-height:460px){ #title #startBox{gap:2px!important} html #title #startBox .sbw>.btn small.md{display:inline;margin:0 0 0 6px} } /* 横向き：かっこの中は同じ行に */
+@media (max-height:700px){ html:not(.pland) #title .logo p{display:none} } /* 小さいスマホ：「〜降りる人を見極めろ〜」を隠して 1 画面に */
+#dPoll{order:8;margin:6px 0;padding:8px 10px;border:2px solid #7fd1ff;border-radius:14px;background:rgba(127,209,255,.08);text-align:center}#dPoll b{display:block;color:#bfe7ff;font-size:14px}#dPoll small{display:block;font-size:11.5px;color:var(--sub);margin-top:2px}#dPoll div{display:flex;gap:6px;margin-top:6px}#dPoll .btn{flex:1;margin:0;padding:8px 4px;font-size:13px}
+#startBox small.md{display:block;font-size:.62em;font-weight:800;line-height:1.15;margin-top:2px;opacity:.92;overflow:hidden;text-overflow:ellipsis} /* かっこの中は名前の下の 2 行目に小さく（2026-11-16：長くて切れたため） */
+#title #startBox .sbw>.btn{line-height:1.15}
+#startBox .beta,#dailyRow .beta{display:inline-block;font-size:.62em;font-weight:900;background:#ffd447;color:#3a2600;border-radius:6px;padding:1px 5px;margin:0 2px;vertical-align:.2em}
+#bLoop .beta{font-size:.6em;background:#2a1200;color:#ffd447;border:1.5px solid #ffd447;padding:1px 6px;letter-spacing:.02em} /* 環状線の β をはっきり：まだバランス調整中（2026-11-18・本人） */
+#ruleBox{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#ruleBox.hidden{display:none}
+#ruleBox .rbc{position:relative;width:min(440px,100%);max-height:86vh;overflow:auto;background:var(--panel,#1b1f29);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:16px 16px 14px;color:#fff;text-align:left}
+#ruleBox h3{margin:0 30px 8px 0;font-size:19px}
+#ruleBox ul{margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.6}
+#ruleBox li{margin:3px 0}
+#ruleBox .rbx{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:16px}
+:root{
+  --bg:#0e1116; --panel:rgba(14,18,26,.78); --panel2:rgba(255,255,255,.08); --ink:#f4f1ea; --sub:#b8bdc8;
+  --stam:#4fd17a; --stamLow:#ff5a4f; --karma:#b366ff; --toku:#ffd447; --good:#5fe08a; --bad:#ff6b5e; --warn:#ffb13b;
+  --accent:#ff8a3d; --line:rgba(255,255,255,.14);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{ --bg:#0e1116; }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#0e1116; } }
+:root[data-theme="dark"]{ --bg:#0e1116; }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'M PLUS Rounded 1c',system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+button{font-family:inherit;color:inherit;cursor:pointer}
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#topL{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:min(46vw,300px)}
+#station{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;backdrop-filter:blur(4px)}
+#stName{font-weight:800;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stSub{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stProg{height:3px;background:var(--panel2);border-radius:2px;margin-top:4px;overflow:hidden}
+#stProg i{display:block;height:100%;width:0;background:var(--accent)}
+#stBoss{margin-top:4px;font-size:11px;font-weight:800;color:#ff8a5e;line-height:1.3}#stBoss.ok{color:#7be08a}
+.bar{margin-top:5px;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800}
+.bar b{width:34px;flex:none;text-shadow:0 1px 2px #000}
+.bar .t{flex:1;height:12px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:7px;overflow:hidden;position:relative}
+.bar .t i{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:6px;transition:width .15s}
+#stamF{background:linear-gradient(90deg,#2ea85c,var(--stam))}
+#karmaF{background:linear-gradient(90deg,#6c35b8,var(--karma))}
+#mindF{background:linear-gradient(90deg,#2a7fb8,#7ad7ff)}
+#mindBar.danger .t{box-shadow:0 0 0 2px #7ad7ff;animation:blink .5s infinite alternate}
+.pop.m{color:#7ad7ff}
+.bar .v{width:26px;text-align:right;text-shadow:0 1px 2px #000}
+#karmaBar.danger .t{box-shadow:0 0 0 2px var(--bad);animation:blink .5s infinite alternate}
+#stamBar.danger .t{box-shadow:0 0 0 2px var(--bad);animation:blink .5s infinite alternate}
+@keyframes blink{to{opacity:.55}}
+#buffs{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.buff{font-size:11px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1px 6px;white-space:nowrap}
+.buff .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 3px -1px 1px;border:1px solid #fff}
+#topR{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));text-align:right;display:flex;gap:8px;align-items:flex-start}
+#tokuBox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 10px;min-width:84px}
+#tokuBox small{display:block;font-size:10px;color:var(--sub)}
+#toku{font-size:22px;font-weight:800;color:var(--toku);line-height:1.1}
+#wallet{font-size:11px;color:#cfe8ff;white-space:nowrap}#wallet b{font-size:13px;color:#fff}
+#combo{font-size:11px;color:var(--accent);font-weight:800;min-height:13px}
+#pauseBtn,#fsBtn,#tpvBtn{pointer-events:auto;width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:18px}
+#a2hs{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,10,14,.7)}
+#a2hs ol{padding-left:20px;font-size:14px;line-height:1.8;margin:6px 0}
+#result .other-game{order:9;margin:2px 0 0;font-size:12px;line-height:1.3;text-align:center;white-space:nowrap}#result .other-game a{color:var(--accent)}
+#result .row .btn{white-space:nowrap;font-size:13px;padding-left:4px;padding-right:4px;min-width:0}
+#inapp{display:flex;align-items:center;gap:6px;margin:-4px 0 8px;padding:6px 8px;border-radius:10px;background:rgba(31,52,92,.92);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:11.5px;line-height:1.45;text-align:left}
+#inapp span{flex:1;min-width:0}
+#inapp small{font-size:10.5px;opacity:.85}
+body.inapp .logo .tag{display:none}
+body.inapp .logo{margin-bottom:6px}
+#inapp button{flex:none;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);border-radius:8px;padding:5px 8px;font-size:12px;font-weight:800}
+#inapp #inappClose{padding:5px 9px}
+#inappLand{display:none;color:#ffd447}
+body.touch #inappLand{display:block}
+html.pland #inappLand{display:none!important} /* アプリの中のブラウザは横にしても回らないので、ここから横画面に（2026-11-17・本人） */
+#dailyRow .btn,#modesRow .btn{flex:1}
+#modesRow .pill{font-size:11px;padding:0 6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}#modesRow .btn{white-space:nowrap;padding-left:4px;padding-right:4px;overflow:hidden;text-overflow:ellipsis}#title .row .btn{min-width:0}#modesRow #bModes{white-space:normal;line-height:1.2;font-size:13px}/* ボタンが 3 つになったので折り返す（2026-11-24） */#modesRow .newb{margin-right:3px}
+.olcodein{flex:1;min-width:0;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);font-family:inherit;font-size:18px;text-align:center;letter-spacing:.2em;user-select:text;-webkit-user-select:text}
+.olcode{text-align:center;font-size:15px;margin:4px 0 8px}
+.olcode b{font-size:30px;letter-spacing:.15em;color:var(--toku)}
+.olm{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--panel2);margin:4px 0;font-size:14px}
+.olm i{width:14px;height:14px;border-radius:50%;flex:none}
+.olm.empty{opacity:.45}
+.olcpu{display:block;margin:6px 0}
+#mpBoard{margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:11px;text-align:left;min-width:110px}
+#mpBoard div{display:flex;gap:5px;align-items:center;white-space:nowrap}
+#mpBoard i{width:8px;height:8px;border-radius:50%;flex:none}
+#mpBoard b{margin-left:auto;color:var(--toku)}
+#mpBoard .out{opacity:.45;text-decoration:line-through}
+#mpBoard .me{font-weight:800}
+@media (orientation: portrait){ html:not(.pland) body.touch #mpBoard{position:fixed;left:max(8px,env(safe-area-inset-left));top:46%;margin:0;pointer-events:none;opacity:.92} }
+#mpOut{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,10,14,.6)}
+#mpOut .card{width:min(420px,100%)}
+.mpr{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--panel2);margin:6px 0}
+.mpr .n{font-size:22px;font-weight:800;width:34px;text-align:center}
+.mpr .nm{flex:1;min-width:0}
+.mpr .nm small{display:block;color:var(--sub);font-size:11px}
+.mpr .sc{font-size:20px;font-weight:800;color:var(--toku)}
+.mpr.me{outline:2px solid var(--toku)}
+.mpr i{width:12px;height:12px;border-radius:50%;flex:none}
+#bLand{display:none;width:100%;margin:0 0 4px;padding:4px;border:0;background:none;color:var(--toku);font-size:13px;font-weight:800;text-align:center}
+#bLand u{color:var(--sub);font-weight:500;font-size:12px;text-underline-offset:3px}
+body.touch #bLand{display:block}
+#rotate{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(8,10,14,.92);text-align:center;padding:16px}
+#rotate .rot-phone{font-size:72px;animation:rot 1.8s ease-in-out infinite}
+#rotate .rot-t{margin:0;font-size:24px;font-weight:800;color:var(--toku)}
+@keyframes rot{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion: reduce){#rotate .rot-phone{animation:none;transform:rotate(-90deg)}}
+#gestW{position:absolute;right:max(10px,env(safe-area-inset-right));top:44%;display:flex;align-items:center;gap:6px;pointer-events:auto;z-index:4}
+#gestW button{width:48px;height:48px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:#fff;font-size:20px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+#gestW button small{font-size:9px;margin-top:2px;color:#ccd}
+#gestPop{display:flex;gap:5px}#gestPop.hidden{display:none}
+#gestW button.cd{opacity:.4}
+body.replay #gestW{display:none}
+#skills{position:absolute;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:6px;pointer-events:auto}
+.sk{position:relative;width:50px;height:54px;border-radius:12px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:21px;line-height:1;padding:0}
+.sk small{font-size:10px;color:var(--toku);font-weight:800;margin-top:3px}
+.sk kbd{position:absolute;left:4px;top:2px;font-size:9px;color:var(--sub);font-family:inherit}
+.sk.down{background:rgba(255,212,71,.25)}
+#skTip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 8px);width:max-content;max-width:min(88vw,330px);background:rgba(16,20,28,.96);border:2px solid var(--toku);border-radius:12px;padding:7px 11px;font-size:13px;line-height:1.45;text-align:left;pointer-events:none;z-index:6}
+#skTip b{color:var(--toku)}#skTip .k{color:#d7a6ff;font-weight:700}#skTip small{display:block;margin-top:3px;color:var(--sub);font-size:11px}
+body.touch #skTip{bottom:auto;top:calc(100% + 8px)}
+@media (orientation: landscape) and (max-height:520px){body.touch #skTip{top:auto;bottom:calc(100% + 8px)}}
+html.pland body.touch #skTip{top:auto;bottom:calc(100% + 8px)}
+.sk.off{opacity:.55;filter:grayscale(1) brightness(.55)}
+.sk.on{box-shadow:0 0 0 2px var(--toku) inset;background:rgba(255,212,71,.18)}
+.sk .cd{position:absolute;left:0;right:0;bottom:0;background:rgba(255,212,71,.35);border-radius:0 0 11px 11px}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}#thGauge{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;pointer-events:none}#thGauge.hidden{display:none}#thGauge.head b{font-size:20px;filter:drop-shadow(0 0 6px #ffd400)}#thGauge.head:after{content:"ヘッドショット！";position:absolute;left:50%;top:68px;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:900;color:#ffd400;text-shadow:0 1px 3px #000}#thGauge i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ffd400 calc(var(--p,0)*360deg),rgba(255,255,255,.18) 0);-webkit-mask:radial-gradient(circle,transparent 24px,#000 25px);mask:radial-gradient(circle,transparent 24px,#000 25px)}#thGauge b{position:absolute;left:50%;top:-22px;transform:translateX(-50%);font-size:16px}
+#cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 2px #000}
+#cross:before{left:10px;top:3px;width:2px;height:16px}
+#cross:after{top:10px;left:3px;height:2px;width:16px}
+#cross.aim:before,#cross.aim:after{background:var(--toku)}
+#cross.mode:before,#cross.mode:after{background:#ff4fd8}
+#target{position:absolute;left:50%;top:calc(50% + 44px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-size:12px;max-width:min(88vw,300px);text-align:left}
+#target h4{margin:0 0 2px;font-size:13px;color:var(--toku)}
+#target div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prompt{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:rgba(0,0,0,.72);border:2px solid var(--toku);border-radius:999px;padding:7px 16px;font-weight:800;font-size:15px;white-space:nowrap}
+#prompt kbd{background:var(--toku);color:#222;border-radius:6px;padding:0 6px;margin-right:6px;font-family:inherit}
+#toasts{position:absolute;left:50%;top:84px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:min(92vw,520px)}
+.toast{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 12px;font-size:13px;text-align:center;animation:tin .25s ease-out}
+.toast.good{border-color:var(--good)} .toast.bad{border-color:var(--bad)} .toast.warn{border-color:var(--warn)}
+@keyframes tin{from{transform:translateY(-8px);opacity:0}}
+#pops{position:absolute;left:50%;top:40%;transform:translateX(-50%);width:0;height:0}
+.pop{position:absolute;left:0;transform:translateX(-50%);white-space:nowrap;font-weight:800;font-size:20px;text-shadow:0 2px 3px #000,0 0 8px rgba(0,0,0,.6);animation:popup 1.8s ease-out forwards}
+.pop.k{color:#d79cff;font-size:16px}
+.pop.parry{color:#bfe9ff;font-size:30px;font-style:italic;-webkit-text-stroke:1px #0b3d6b;text-shadow:0 3px 0 #0b3d6b,0 0 14px rgba(110,200,255,.9)}
+.pop.ko{color:#ffd23f;font-size:46px;font-style:italic;letter-spacing:2px;-webkit-text-stroke:2px #7a2a00;text-shadow:0 4px 0 #7a2a00,0 0 18px rgba(255,140,40,.9);animation:popup 1.4s cubic-bezier(.2,1.6,.4,1) forwards}
+.pop small{display:block;font-size:12px;text-align:center;color:#fff}
+@keyframes popup{0%{transform:translate(-50%,10px) scale(.7);opacity:0}15%{transform:translate(-50%,0) scale(1.1);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-70px) scale(1);opacity:0}}
+#warn{position:absolute;left:50%;top:30%;transform:translateX(-50%);font-size:30px;font-weight:800;color:var(--warn);text-shadow:0 3px 0 #000,0 0 16px rgba(255,177,59,.6);white-space:nowrap;animation:shakeW .12s infinite}
+#warn small{display:block;font-size:14px;color:#fff;text-align:center}
+@keyframes shakeW{50%{transform:translateX(-50%) translateY(2px) rotate(-1deg)}}
+#ann{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);font-size:12px;color:#ffcf8a;background:rgba(0,0,0,.5);padding:3px 10px;border-radius:8px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:4}
+#hitFlash{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(255,0,0,.55));opacity:0}
+#koFlash{position:absolute;inset:0;background:radial-gradient(ellipse at center,#fff 30%,rgba(255,230,150,.6));opacity:0}
+#sleepFx{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,.96));opacity:0;transition:opacity .4s;display:flex;align-items:center;justify-content:center;font-size:20px;color:#aab}
+#lowFx{position:absolute;inset:0;pointer-events:none}
+#pcHint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;line-height:1.7;text-align:center;pointer-events:none}
+#pcHint b{color:var(--toku)}
+/* ---------- タッチ操作 ---------- */
+#touch{position:fixed;inset:0;z-index:6;pointer-events:none}
+#joy{position:absolute;left:0;bottom:0;width:46%;height:55%;pointer-events:auto}
+#joyBase{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);display:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(255,255,255,.35)}
+/* 移動スティックの場所を固定（一時停止の「🕹 移動スティック」・片手で遊ぶとき用。profile.joyFix） */
+html body.joyfix #joy{width:170px;height:170px;top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left))}
+html body.joyfix.joyR #joy{left:auto;right:max(10px,env(safe-area-inset-right))}
+html body.joyfix #joyHint{display:none!important}
+html body.joyfix #joyBase{display:block!important;left:50%!important;top:50%!important;width:130px;height:130px;margin:-65px 0 0 -65px;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.1)}
+html body.joyfix.joyR #tbtns{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 178px)}
+html body.joyfix.joyL1 #tbtns{left:max(12px,env(safe-area-inset-left));right:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 178px)}
+/* 固定・右下：固定・左下を左右反対に（スティックが右下、ボタンが左下） */
+html body.joyfix.joyRR #joy{left:auto;right:max(10px,env(safe-area-inset-right))}
+html body.joyfix.joyRR #tbtns{right:auto;left:max(12px,env(safe-area-inset-left))}
+html body.joyfix.joyRR #bAct{right:auto;left:0}html body.joyfix.joyRR #bPunch{right:auto;left:100px}html body.joyfix.joyRR #bGuard{right:auto;left:14px}html body.joyfix.joyRR #bSleep{right:auto;left:100px}html body.joyfix.joyRR #bTurn{right:auto;left:104px}
+/* 片手スティック：点線の輪の内側＝視点、外側＝移動（profile.joyFix = 'O'・profile.ohR） */
+#joyRing{position:absolute;left:50%;top:50%;border:2px dashed rgba(255,255,255,.55);border-radius:50%;display:none;pointer-events:none}
+body.joyO #joyRing{display:block}body.joyO #joyKnob.look{background:rgba(127,209,255,.65)}body.joyO #joyKnob.move{background:rgba(255,212,71,.75)}
+html body.joyfix.joyO #joy{width:190px;height:190px}html body.joyfix.joyO #joyBase{width:150px;height:150px;margin:-75px 0 0 -75px}
+/* ボタンの位置を自分で決めたとき（profile.lay）：#tbtns を画面いっぱいにして、ボタンを % で置く */
+body.customlay #tbtns{left:0!important;top:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important}
+#layEdit{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.35);touch-action:none}#layEdit.hidden{display:none}
+.leBar{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;background:rgba(12,14,20,.92);border:1px solid var(--line);border-radius:12px;padding:8px 10px;width:min(560px,calc(100% - 20px));box-sizing:border-box}
+.leBar b{flex:1 1 100%;text-align:center;font-size:14px}.leBar button{font:inherit;font-size:13px;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.1);color:#fff}
+#leSave{background:#e01010!important;border-color:#fff!important;font-weight:800}
+.leH{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px dashed #ffd447;background:rgba(255,212,71,.18);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700;touch-action:none;cursor:grab;text-align:center}
+.leH span{font-size:22px}
+.leH.sel{border-style:solid;border-color:#ff4d4d;background:rgba(255,77,77,.25);z-index:2}.leS{flex-wrap:wrap}.leS.leChk{flex-wrap:nowrap}.leS.leChk>span{flex:1 1 auto}.leS.leChk input{flex:none;width:20px;height:20px}.leNote{flex:1 1 100%;font-size:11.5px;line-height:1.5;color:#cfd6e2;background:rgba(127,209,255,.08);border:1px solid rgba(127,209,255,.35);border-radius:8px;padding:5px 8px;text-align:left}.leNote b{color:#7fd1ff;font-size:11.5px;flex:none;text-align:left}.leNote.hidden{display:none}.leNote summary{cursor:pointer;color:#7fd1ff;font-weight:700}.leBar{z-index:3}.leS>span{flex:1 1 100%}
+.leS{flex:1 1 100%;display:flex;align-items:center;gap:6px;font-size:12px;color:#e8ecf4}.leS input{flex:1;min-width:0;accent-color:var(--toku)}.leS em{font-style:normal;min-width:38px;text-align:right;color:var(--toku)}.leS.hidden{display:none}.cpuRow{display:flex;gap:6px}.cpuRow .btn{flex:1;margin:0;padding:10px 4px}.cardXw{position:sticky;top:0;height:0;z-index:5}.cardX{position:absolute;right:-8px;top:-8px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(40,46,60,.95);color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}.leS.leJoy{flex-wrap:nowrap;min-width:0;max-width:100%}.leS.leJoy>span{flex:none}.leS.leJoy select{flex:1;min-width:0;font:inherit;font-size:13px;padding:6px 8px;border-radius:9px;background:#1d2230;color:#fff;border:1px solid var(--line)}.leBar{position:absolute}.leBar .leXTop{position:absolute;top:6px;right:6px;width:34px;height:34px;padding:0!important;font-size:18px!important;line-height:1;border-radius:50%!important;display:flex;align-items:center;justify-content:center}.leBar b#leTitle{padding:0 36px}.leTabs{flex:1 1 100%;display:flex;gap:6px}.leTabs button{flex:1;font-size:13px!important;padding:8px 6px!important}.leTabs button.on{background:var(--toku)!important;color:#1a1a1a!important;font-weight:800;border-color:var(--toku)!important}.lePane{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;max-height:52vh;overflow-y:auto}.lePane.hidden{display:none}.leMin{position:absolute;top:6px;left:6px;padding:4px 8px!important;font-size:12px!important;border-radius:8px!important}
+#layEdit.mini .leBar>:not(#leTitle):not(#leSave):not(#leMin){display:none!important}#layEdit.mini .leBar{width:max-content;min-width:0;max-width:calc(100% - 20px);padding:6px 8px 6px 90px;flex-wrap:nowrap}#layEdit.mini .leBar b{flex:none;font-size:12px;padding:0}.leS select{flex:1;min-width:0;max-width:100%}#layEdit.mini .leMin{top:50%;transform:translateY(-50%)}
+#layEdit.drag .leBar{opacity:.15;pointer-events:none;transition:opacity .15s} /* ボタンを引っぱっているあいだはパネルを薄く（下にあるボタンが見える） */
+@media (orientation: landscape) and (max-height: 540px){ /* 横向き：パネルを小さく、ボタン（右下）とスティック（左下）にかからないように */
+  .leBar{width:min(480px,calc(100% - 320px));min-width:330px;max-height:calc(100% - 16px);overflow-y:auto;padding:6px 8px;gap:4px}
+  .leBar b{font-size:12.5px;padding:0 70px}.leHint{display:none}.leTabs button{padding:5px 4px!important;font-size:12px!important}
+  .leBar button{padding:5px 10px;font-size:12px}.leXTop{width:28px;height:28px;top:4px;right:4px}.leMin{top:4px;left:4px}.leS{font-size:11.5px}
+}
+.leHint{flex:1 1 100%;font-size:12.5px;line-height:1.5;color:#e8ecf4;background:rgba(255,214,0,.1);border:1px solid rgba(255,214,0,.4);border-radius:8px;padding:6px 8px;text-align:left}.leHint b{display:inline;flex:none;font-size:12.5px;color:var(--toku)}
+.leRing{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px dashed #7fd1ff;border-radius:50%;pointer-events:none}
+#ohPrev{flex:none;position:relative;overflow:visible;width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,255,255,.06)}#ohPrev i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px dashed #7fd1ff;border-radius:50%;box-sizing:border-box}
+#joyHint{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;border:2px dashed rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(255,255,255,.5)}
+#tbtns{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:190px;height:190px;pointer-events:none}
+.tb{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,24,32,.6);font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.15;text-align:center;padding:0}
+.tb span{font-size:22px}
+.tb *{pointer-events:none}
+.tb:active,.tb.down{background:rgba(255,212,71,.35)}
+#bAct{right:0;bottom:0;width:92px;height:92px;border-color:var(--toku);font-size:12px}
+#bAct.dim{opacity:.45}
+#bAct.guideP{animation:guideP .6s ease-in-out infinite alternate;opacity:1!important}@keyframes guideP{to{transform:scale(1.15);box-shadow:0 0 0 8px rgba(255,212,71,.55),0 0 26px rgba(255,212,71,.9)}}
+#guideMsg{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 96px);transform:translateX(-50%);z-index:25;width:min(92vw,460px);box-sizing:border-box;text-align:center;font-weight:800;font-size:15px;line-height:1.4;color:#1a1a1a;background:#ffd447;border:2px solid #fff;border-radius:12px;padding:8px 12px;box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:none}#guideMsg.hidden{display:none}body.touch #guideMsg{top:calc(max(8px,env(safe-area-inset-top)) + 178px)}body.touch.hasbuff #guideMsg{top:calc(max(8px,env(safe-area-inset-top)) + 204px)}body.touch.guideOn #toasts{top:calc(max(8px,env(safe-area-inset-top)) + 250px)}@media (orientation: landscape) and (max-height:540px){body.touch #guideMsg{top:max(6px,env(safe-area-inset-top));font-size:13px;padding:5px 10px;width:min(46vw,380px);left:50%}}
+#bPunch{right:100px;bottom:4px;width:70px;height:70px}
+#bGuard{right:14px;bottom:100px;width:70px;height:70px}
+#bSleep{right:100px;bottom:84px;width:60px;height:60px;font-size:10px}
+#bTurn{right:104px;bottom:152px;width:54px;height:54px;font-size:10px}
+body:not(.touch) .touchonly{display:none!important}body.touch .pconly{display:none!important}.sensrow select{flex:1;min-width:0;font:inherit;font-size:13px;padding:4px;border-radius:8px;background:#1b1f29;color:#fff;border:1px solid var(--line)}
+.sensrow{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;font-weight:700}.sensrow input{flex:1;min-width:0;accent-color:var(--toku)}.sensrow b{min-width:44px;text-align:right}
+body.touch #skills{bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 134px);left:50%}
+@media (orientation: portrait){body.touch.hasbuff #skills{top:calc(max(8px,env(safe-area-inset-top)) + 160px)}body.touch.hasbuff #toasts{top:calc(max(8px,env(safe-area-inset-top)) + 214px)}} /* 効果中の表示（🦵 30秒など）と重ならないように */
+body.touch .sk{width:42px;height:46px;font-size:18px}
+body.touch .sk kbd{display:none}
+body.touch #prompt{bottom:auto;top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 192px)}
+body.touch #target{top:calc(50% + 34px);font-size:11px}
+body.touch #ann{display:none!important}
+body.touch #toasts{top:calc(max(8px,env(safe-area-inset-top)) + 188px)}
+body.touch #pcHint{display:none}
+/* ---------- 画面 ---------- */
+.screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,10,14,.55);overflow-y:auto}
+.card{width:min(560px,100%);background:rgba(16,20,28,.92);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.5);max-height:calc(100% - 8px);overflow-y:auto;touch-action:pan-y}
+.logo{text-align:center;margin:2px 0 10px}
+.logo h1{margin:0;white-space:nowrap;font-size:clamp(32px,12vw,64px);font-weight:800;letter-spacing:.02em;color:#fff;text-shadow:0 4px 0 #c2410c,0 8px 0 rgba(0,0,0,.4);transform:rotate(-3deg)}
+.logo p{margin:6px 0 0;font-size:15px;color:var(--toku);font-weight:800}
+.logo .tag{display:inline-block;margin-top:6px;font-size:11px;color:var(--sub)}
+.btn{display:block;width:100%;margin:8px 0;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);font-size:16px;font-weight:800;text-align:center}
+.btn.main{background:linear-gradient(180deg,#ff9a4d,#e8661c);border-color:#ffb27a;color:#fff;font-size:19px;box-shadow:0 4px 0 #9a3a06}
+.btn.mainB{background:linear-gradient(180deg,#9a7a52,#6b4f2e);border-color:#c9a978;color:#fff;font-size:19px;box-shadow:0 4px 0 #3d2a14} /* 旧ダイヤ：環状線・新ダイヤと同じ大きさで茶色（古い電車の色）2026-11-16・本人 */
+.btn.mainG{background:linear-gradient(180deg,#4fd08a,#1f9a5a);border-color:#8fe8b6;color:#fff;font-size:19px;box-shadow:0 4px 0 #0d5a32} /* たちっぱ線：環状線と同じ大きさで緑（電車の帯の色）2026-11-16・本人 */
+.btn.sub2{font-size:14px;padding:10px}
+.row{display:flex;gap:8px}.row .btn{flex:1}
+.small{font-size:12px;color:var(--sub);text-align:center;line-height:1.6}
+#updCard{position:fixed;inset:0;z-index:58;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:12px}#updCard.hidden{display:none}#updCard .card{max-width:400px;width:100%;max-height:calc(100% - 24px);overflow:auto;text-align:left}#updCard h3{margin:0 0 4px;font-size:21px;text-align:center;color:#ffd447}#updCard .uc1{text-align:center;font-weight:800;margin:0 0 8px;font-size:15px}#updCard ul{margin:0 0 10px;padding-left:4px;list-style:none;font-size:13.5px;line-height:1.5}#updCard li{margin:5px 0}#updCard b{color:#ffb27a}
+#oneHand{position:fixed;inset:0;z-index:57;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}#oneHand.hidden{display:none}#oneHand .card{max-width:380px;width:calc(100% - 28px);text-align:center}#oneHand h3{margin:0 0 4px;font-size:19px}#oneHand .row{display:flex;gap:8px}#oneHand .row .btn{flex:1;margin:4px 0}
+#newsDot{position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#ff3b3b;box-shadow:0 0 0 2px #10131a}#newsDot.hidden{display:none}
+#newsList{max-height:62vh;overflow:auto;text-align:left}.nw{margin:0 0 10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line)}.nw.new{border-color:var(--toku)}.nw h4{margin:0 0 4px;font-size:14px}.nw h4 .pill{margin-left:6px}.nw ul{margin:0;padding-left:1.2em;font-size:13px;line-height:1.55}
+.namebox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;font-size:13px;margin-top:6px}
+.namebox>*{white-space:nowrap}
+.namebox input{min-width:0;flex:1 1 110px;max-width:170px}
+.namebox input{width:150px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);font-family:inherit;font-size:14px;user-select:text;-webkit-user-select:text}
+h2{margin:0 0 10px;font-size:20px;text-align:center}
+h3{margin:14px 0 6px;font-size:15px;color:var(--toku)}
+.howto p,.howto li{font-size:13px;line-height:1.7}
+.howto ul{padding-left:18px;margin:4px 0}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px}
+.keys kbd{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-family:inherit;white-space:nowrap}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-weight:800;font-size:13px}
+.tabs button.on{background:var(--accent);color:#fff}
+#rkTabs{margin-top:-4px}#rkTabs button{padding:5px 2px;font-size:12px}
+#rankPick{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 8px;padding:10px 12px;border-radius:14px;border:2px solid #ff8a3d;background:rgba(255,138,61,.14);color:#fff;font-size:17px;font-weight:900}
+#rankPick i{font-style:normal;font-size:22px}#rankPick b{margin-left:auto;font-size:13px;color:#ffd447;font-weight:800}
+#rankModes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px;padding:8px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid var(--line)}
+#rankModes.hidden{display:none}
+#rankModes button{display:flex;align-items:center;gap:6px;padding:9px 8px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:14px;font-weight:800;text-align:left;line-height:1.2}
+#rankModes button i{font-style:normal;font-size:20px}
+#rankModes button.on{background:#ff8a3d;border-color:#ff8a3d;color:#1a0d00}
+#rankSub{margin-top:0}#rankSub:empty{display:none}#rankSub button{padding:6px 2px;font-size:13px}
+.rk{display:flex;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.rk .n{width:34px;font-variant-numeric:tabular-nums;text-align:right;color:var(--sub);font-weight:800}
+.rk .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .ttl{font-size:11px;color:var(--sub)}
+.jumpMe{display:block;width:100%;margin:0 0 6px;padding:6px;font-size:13px}
+#giftBanner,#hardTip{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;width:min(360px,calc(100% - 24px));background:#1d2230;border:2px solid #ffd447;border-radius:16px;padding:12px 14px;color:#fff;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#giftBanner b,#hardTip>b{display:block;font-size:16px;color:#ffd447;margin-bottom:4px}
+#giftBanner span,#hardTip span{display:block;font-size:13px;margin-bottom:8px}
+#hardTip .cmd{display:block;margin:4px 0;font-size:20px;color:#7fd1ff;letter-spacing:1px}
+#giftBanner div,#hardTip div{display:flex;gap:6px}#giftBanner .btn,#hardTip .btn{flex:1;margin:0;padding:8px;font-size:13px}
+.crown{margin-right:2px}
+body.tpv #cross,body.tpv #target{display:none!important}
+#olModeRow .on{background:var(--toku);color:#1a1300;border-color:var(--toku)}.olpick .on{background:var(--toku);color:#1a1300;border-color:var(--toku)}.olpick{margin-bottom:2px}.olsh{margin:6px 0 4px;font-size:13px;font-weight:700;color:#fff}.olsn{margin:0 0 4px;color:var(--sub)}.olrule{margin:6px 0 4px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06);font-size:13px;text-align:center}
+#downTag{position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:30;background:rgba(160,20,30,.88);color:#fff;font-weight:800;border-radius:14px;padding:10px 16px;text-align:center;pointer-events:none;white-space:nowrap}
+.rkOpp{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;font-size:12px;margin-top:4px;color:var(--sub)}.rkOpp .me{color:#ffd447;font-weight:800}
+.rkb{font-weight:800;white-space:nowrap}
+#lobbyBan{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:6px;width:min(420px,calc(100% - 20px));background:rgba(20,40,70,.95);border:2px solid #7fd1ff;border-radius:14px;padding:8px 10px;color:#fff;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#lobbyBan span{flex:1;line-height:1.35}#lobbyBan .av{width:16px;height:16px}
+#lobbyBan button{flex:none;border:0;border-radius:10px;padding:6px 10px;font-weight:800;font-size:13px;background:#7fd1ff;color:#0b2033}#lobbyBan #lbX{background:transparent;color:#bcd;padding:6px}
+#rNudge b.pl,#mpNudge b.pl{font-size:16px;line-height:1.45;color:#fff}#mpNudge{margin:6px 0;padding:8px 10px;border:2px solid #ffd447;border-radius:14px;background:rgba(255,212,71,.08);text-align:center}#mpNudge small{display:block;font-size:12px;color:#9be39b}#mpNudge div{display:flex;margin-top:6px}#mpNudge .btn{flex:1;margin:0;padding:10px;font-size:15px}#mpNudge b{display:block}
+#rNudge{margin:6px 0;padding:8px 10px;border:2px solid #ffd447;border-radius:14px;background:rgba(255,212,71,.08);text-align:center}#rNudge b{display:block;color:#ffd447;font-size:14px}#rNudge span,#rNudge small{display:block;font-size:12px;color:var(--sub)}#rNudge small{color:#9be39b}#rNudge div{display:flex;gap:6px;margin-top:6px}#rNudge .btn{flex:1;margin:0;padding:8px;font-size:13px}
+#title .btn .ic{display:block;font-style:normal;font-size:16px;line-height:1.1;margin:0 auto 1px}
+#title .row .btn{position:relative}#title .row .btn .newb{position:absolute;top:-6px;right:-2px;margin:0;font-size:8px;padding:2px 3px}
+#updBan{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:8px;width:min(400px,calc(100% - 20px));background:rgba(20,60,40,.96);border:2px solid #7be3a0;border-radius:14px;padding:8px 10px;color:#fff;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5)}#updBan span{flex:1}#updBan button{border:0;border-radius:10px;padding:6px 12px;font-weight:800;background:#7be3a0;color:#0b2a18}#updBan #verX{background:transparent;color:#cde;padding:6px}
+.vtag{display:inline-block;font-size:9px;line-height:1;padding:2px 4px;margin-right:4px;border-radius:4px;background:#2f9e6b;color:#fff;vertical-align:1px}
+.rk .sc{font-weight:800;color:var(--toku)}
+.rk.me{background:rgba(255,212,71,.12);border-radius:8px}
+#rMini .rk{padding:3px 8px;font-size:13px}
+#rMini .ttl{display:none}
+.achs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#tut{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:min(92vw,460px);background:rgba(20,24,34,.92);border:2px solid var(--toku);border-radius:12px;padding:6px 10px;text-align:left;pointer-events:auto;z-index:5}
+#tut .tt{display:flex;align-items:center;gap:8px}#tut .tt b{flex:1;color:var(--toku);font-size:15px}
+.btn.soon{opacity:.5;pointer-events:none}
+#tutSkip{font:inherit;font-size:12px;background:none;border:1px solid var(--line);border-radius:99px;color:var(--sub);padding:2px 10px}
+#tutD{font-size:13px;line-height:1.45;margin-top:2px}
+#tutBtns .btn{margin:6px 0 0}
+body.touch #tut{top:calc(max(8px,env(safe-area-inset-top)) + 188px)}
+@media (orientation: landscape) and (max-height:520px){body.touch #tut{top:max(6px,env(safe-area-inset-top));left:calc(50% + 4vw);width:min(34vw,380px)}#tut .tt b{font-size:13px}#tutD{font-size:11.5px}body.touch #tut .tt{flex-wrap:wrap;gap:2px 6px}body.touch #tut .tt b{flex:1 1 100%}}
+html.pland body.touch #tut .tt{flex-wrap:wrap;gap:2px 6px}html.pland body.touch #tut .tt b{flex:1 1 100%;font-size:13px}
+html.pland body.touch #tut{top:max(6px,env(safe-area-inset-top));left:calc(50% + calc(var(--ph) * 4 / 100));width:min(calc(var(--ph) * 34 / 100),380px)}
+#rText .dg{color:var(--toku);font-size:1.12em}
+#result .card{position:relative}.rlv{position:absolute;top:6px;right:8px;z-index:2;font:inherit;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);background:rgba(0,0,0,.45);color:var(--sub);order:-1}.rlv.up{color:#1b1200;background:var(--toku);border-color:var(--toku);font-weight:700;animation:lvp 1s ease 2}@keyframes lvp{50%{transform:scale(1.15)}}
+@media (orientation: landscape) and (max-height:520px){.rlv{right:auto;left:8px}}
+#bStat{white-space:nowrap}
+#bName{width:auto;margin:0;padding:6px 8px;max-width:210px;min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.av{width:20px;height:20px;image-rendering:pixelated;border-radius:4px;vertical-align:-5px;margin-right:5px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.av1{box-shadow:0 0 0 2px #ffd23f,0 0 6px rgba(255,210,63,.7)}
+.av2{animation:av-rb 2.4s linear infinite}
+@keyframes av-rb{0%{box-shadow:0 0 0 2px #ff5a5a}25%{box-shadow:0 0 0 2px #ffd23f}50%{box-shadow:0 0 0 2px #5affa0}75%{box-shadow:0 0 0 2px #5ad8ff}100%{box-shadow:0 0 0 2px #ff5a5a}}
+.av.avbig{width:84px;height:84px;margin:0 auto 6px;display:block;border-radius:10px}
+.rk .av{width:24px;height:24px;vertical-align:-7px}
+#rpBar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));z-index:40;width:min(560px,calc(100% - 20px));background:rgba(12,14,20,.82);border:1px solid var(--line);border-radius:14px;padding:8px 10px;backdrop-filter:blur(4px)}
+.rpTop{display:flex;gap:8px;align-items:center;font-size:14px;overflow:hidden;white-space:nowrap}
+.rpTag{background:#e85d75;color:#fff;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:800}
+.rpCtl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.rpCtl #rpVid,.rpCtl #rpClip{flex:1 1 40%}.rpCtl #rpClip.pulse{border-color:var(--toku);color:var(--toku);animation:blink .6s infinite alternate}
+.rpCtl button{font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;cursor:pointer;flex:0 0 auto}
+.rpCtl #rpLike{flex:1}.rpCtl button:disabled{opacity:.7;cursor:default}
+#rpSeek{position:relative;height:22px;margin-top:4px;touch-action:none;cursor:pointer}
+.rpProgW{position:absolute;left:0;right:0;top:8px;height:6px;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden}
+#rpProg{position:absolute;left:0;top:0;display:block;height:100%;width:0;background:#ffd447}
+#rpClipR{position:absolute;top:0;height:100%;background:rgba(255,77,77,.55);display:none}
+#rpHead{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#ffd447;box-shadow:0 0 0 2px #000}
+.rph{position:absolute;top:0;width:20px;margin-left:-10px;text-align:center;font-style:normal;font-weight:900;font-size:18px;line-height:22px;color:#ff4d4d;text-shadow:0 0 3px #000;display:none;touch-action:none}
+#rpBar.clip .rph,#rpBar.clip #rpClipR{display:block}
+#rpTime{font-size:11px;color:var(--sub);margin-top:1px}
+#clipBox{margin-top:6px;padding:6px;border:1px solid rgba(255,77,77,.5);border-radius:10px;background:rgba(255,77,77,.08)}#clipBox.hidden{display:none}
+.cbRow{display:flex;gap:6px;margin-bottom:5px}.cbRow button{flex:1;font:inherit;font-size:12.5px;padding:7px 4px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;cursor:pointer}
+.cbRow button.go{background:#e01010;border-color:#fff;color:#fff;font-weight:800}#cbNote{font-size:11.5px;color:var(--sub)}
+#rpHide{margin-left:auto;font:inherit;font-size:12px;padding:3px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;cursor:pointer;flex:none}
+#rpBar.mini{width:auto;left:auto;right:max(10px,env(safe-area-inset-right));transform:none;padding:5px 8px;background:rgba(12,14,20,.45)}
+#rpBar.mini .rpCtl,#rpBar.mini #rpSeek,#rpBar.mini #rpTime,#rpBar.mini #clipBox,#rpBar.mini .rpMark,#rpBar.mini #rpName{display:none!important}
+#vidBox .vx{position:sticky;top:0;float:right;font:inherit;font-size:18px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(20,24,34,.95);color:#fff;cursor:pointer;z-index:2}
+#vidBox video{max-height:42vh!important}
+.rpMark{font-size:10px;color:var(--sub);text-align:right;margin-top:3px}
+.fbx{margin:6px 0;color:var(--sub);text-align:center}.fbx a{color:#7fd1ff;font-weight:700}
+.rk.hof{background:linear-gradient(90deg,rgba(255,212,71,.18),rgba(255,212,71,.04));border:1px solid rgba(255,212,71,.5);border-radius:10px}.rk.hof .sc{color:#ffd447}.rk.hof .nm{white-space:normal}.rk.hof .ttl{white-space:normal;line-height:1.35;margin-top:1px}
+#loadOrder{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}#loadOrder .lo{display:flex;align-items:center;gap:1px;border:1px solid var(--toku);border-radius:10px;background:rgba(255,212,71,.1);font-size:13px;padding:1px}#loadOrder .lo b{color:var(--toku);font-size:11px;margin:0 2px}#loadOrder button{font:inherit;font-size:11px;width:22px;height:26px;padding:0;border:0;border-radius:7px;background:rgba(255,255,255,.08);color:#fff;cursor:pointer}#loadOrder button:disabled{opacity:.25}
+#loadList{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}#loadList button{font:inherit;font-size:12px;padding:5px 7px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--sub);cursor:pointer}#loadList button.on{border-color:var(--toku);color:#fff;background:rgba(255,212,71,.14)}#loadList button b{color:var(--toku);margin-right:3px}
+#shareMenu{position:fixed;inset:0;z-index:58;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}#shareMenu.hidden{display:none}#shareMenu .card{max-width:380px;width:calc(100% - 28px)}#shareMenu .btn{display:block;margin:6px 0;width:100%;text-align:center}#shareMenu .btn:disabled{opacity:.45}
+#vidBox{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}#vidBox.hidden{display:none}#vidBox .card{max-width:420px;width:calc(100% - 28px);max-height:calc(100% - 24px);overflow:auto}#vidBox video{width:100%;max-height:50vh;border-radius:10px;background:#000}#vidBox .btn{display:block;margin:6px 0}
+.ptag{font-size:10px;font-weight:600;color:var(--sub,#9aa3b2);letter-spacing:.04em;margin-left:3px;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+#rpWho i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 3px 0 1px}
+body.vrec #rpPlay,body.vrec #rpSpeed,body.vrec #rpTpv,body.vrec #rpWho{opacity:.4;pointer-events:none}
+#rpEnd{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+#rpEnd .card{max-width:360px;width:calc(100% - 32px)}
+.rk .rpb{flex:0 0 auto;font:inherit;font-size:14px;width:34px;height:30px;border-radius:8px;border:1px solid #ffd447;background:rgba(255,212,71,.12);color:#ffd447;cursor:pointer}
+.rpst{margin-left:6px;color:var(--sub)}
+#spBar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));z-index:40;width:min(520px,calc(100% - 20px));display:flex;gap:8px;align-items:center;background:rgba(12,14,20,.82);border:1px solid var(--line);border-radius:14px;padding:8px 10px;font-size:14px}
+#spName{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#spName i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+#spBar button{font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;cursor:pointer;flex:0 0 auto}
+body.nosk #skills,body.replay #skills,body.replay #touch,body.replay #prompt{display:none!important}
+#vrBusy{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;width:min(320px,86vw);background:rgba(12,14,20,.9);border:1px solid rgba(255,90,90,.6);border-radius:12px;padding:8px 12px 7px;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.5);pointer-events:none;text-align:center}
+#vrBusy .vrT{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:14px}
+#vrBusy .vrDot{width:11px;height:11px;border-radius:50%;background:#ff3b3b;box-shadow:0 0 8px #ff3b3b;animation:vrBlink 1s ease-in-out infinite}
+#vrBusy.fin .vrDot{background:transparent;box-shadow:none;border:2px solid #ffd447;border-top-color:transparent;animation:vrSpin .8s linear infinite}
+#vrBusy .vrBar{height:7px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;margin:6px 0 4px}
+#vrBusy .vrBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff5b5b,#ffd447);border-radius:99px;transition:width .3s linear}
+#vrBusy.fin .vrBar i{width:100%!important;background:repeating-linear-gradient(45deg,#ffd447 0 10px,#e0a020 10px 20px);background-size:28px 28px;animation:vrStripe .6s linear infinite}
+#vrBusy small{display:block;font-size:11px;color:#bbb}
+@keyframes vrBlink{0%,100%{opacity:1}50%{opacity:.25}}@keyframes vrSpin{to{transform:rotate(360deg)}}@keyframes vrStripe{to{background-position:28px 0}}
+#repTag{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 196px);transform:translateX(-50%);z-index:6;font-size:13px;font-weight:800;color:#fff;background:rgba(170,20,30,.85);border:1px solid #ff8a8a;border-radius:99px;padding:4px 12px;white-space:nowrap;pointer-events:none;animation:repP 1s ease-in-out infinite}@keyframes repP{0%,100%{box-shadow:0 0 0 rgba(255,80,80,0)}50%{box-shadow:0 0 12px rgba(255,80,80,.9)}}
+body:not(.touch) #repTag{top:120px}
+@media (orientation: portrait){body.touch #repTag{top:calc(max(8px,env(safe-area-inset-top)) + 300px)}}
+@media (orientation: landscape){body.touch #repTag{top:calc(max(8px,env(safe-area-inset-top)) + 92px)}}
+#ruleTag{position:fixed;right:10px;top:calc(96px + env(safe-area-inset-top));z-index:5;font-size:11px;color:#1a1300;background:rgba(255,212,71,.92);border-radius:99px;padding:3px 10px;white-space:nowrap;pointer-events:none;font-weight:800}
+#rookieTag{position:fixed;right:10px;top:calc(96px + env(safe-area-inset-top));z-index:5;font-size:11px;color:#fff;background:rgba(46,160,90,.85);border-radius:99px;padding:3px 10px;white-space:nowrap;pointer-events:none}
+#carryCard{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:6;max-width:calc(100% - 24px);background:rgba(12,14,20,.86);border:2px solid #ffd447;border-radius:14px;padding:8px 16px;text-align:center;color:#fff;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#carryCard b{display:block;font-size:18px}
+#carryCard span{display:block;font-size:17px;margin-top:3px}
+#carryCard em{font-style:normal;color:#ffd447;font-weight:800;white-space:nowrap}
+#carryCard i{display:inline-block;width:16px;height:16px;border-radius:50%;margin:0 6px -2px 2px;border:2px solid #fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+#carryCard .cw{color:#ff9a7a;font-weight:800}
+body.touch #carryCard:not(.mini){display:none!important}
+#carryCard.mini{left:auto;right:8px;transform:none;top:calc(94px + env(safe-area-inset-top));max-width:180px;padding:5px 10px;border-width:1.5px;border-radius:10px;text-align:left}
+#carryCard.mini b{font-size:13px}
+body.rookie #carryCard.mini{top:calc(120px + env(safe-area-inset-top))}
+#carryCard.mini span{font-size:12px;margin-top:1px}
+#carryCard.mini i{width:11px;height:11px;margin:0 4px -1px 0;border-width:1.5px;box-shadow:none}
+.btest{display:grid;grid-template-columns:1fr 1fr;gap:6px}.btest .btn{margin:0;font-size:12px;padding:8px 6px}
+.nm-dev{color:#5ad8ff!important;text-shadow:0 0 8px rgba(90,216,255,.7);font-weight:800}
+.nm-rare{color:#ffd23f!important;text-shadow:0 0 8px rgba(255,210,63,.7)}
+.nm-legend{background:linear-gradient(90deg,#ff5a5a,#ffd23f,#5affa0,#5ad8ff,#c77dff,#ff5a5a);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent;animation:nm-rainbow 3s linear infinite;filter:drop-shadow(0 0 4px rgba(255,255,255,.4))}
+@keyframes nm-rainbow{to{background-position:-200% 0}}
+@media (max-width:360px),(orientation: landscape) and (max-height:520px){#title .nmlbl{display:none}}
+html.pland #title .nmlbl{display:none}
+#ngKeep{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.ngslot{display:flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.06);min-height:38px}
+.ngslot.cur{border-color:#ffd447;background:rgba(255,212,71,.1)}
+.ngslot.empty{justify-content:center;color:var(--sub);font-size:13px;border-style:dashed;background:none}
+.ngslot button{font:inherit;font-size:14px;padding:6px 10px;border:0;background:none;color:inherit;text-align:left;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.ngslot button.x{flex:0 0 auto;color:var(--sub);padding:6px 12px}
+.ngpin{font:inherit;font-size:13px;margin-top:6px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;cursor:pointer}
+.ngpin.on{border-color:#ffd447;color:#ffd447}
+.ngpin:disabled{opacity:.5;cursor:default}#lvDot{color:#ff5a5a;font-style:normal;font-size:10px;vertical-align:top;margin-left:1px}
+.xpbar{height:8px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:4px}.xpbar i{display:block;height:100%;width:0;background:var(--toku)}
+.stwrap{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+#stHex{width:180px;height:166px;flex:0 0 auto}
+#stList{flex:1 1 220px;max-width:300px}
+.strow{display:grid;grid-template-columns:1fr 32px 26px 32px;align-items:center;gap:4px;font-size:14px;text-align:left;margin:3px 0;padding:1px 4px;border-radius:8px}
+.strow.sel{background:rgba(255,196,64,.12)}
+.strow span{cursor:pointer}
+.strow b{text-align:center;font-size:16px}
+.strow button{margin:0;padding:2px 0;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font-size:16px;font-family:inherit}
+.strow button:disabled{opacity:.3}
+@media (max-height:700px){#stat h2{margin:0 0 2px;font-size:19px}.strow{margin:1px 0}#stat .row .btn{padding:7px;margin:3px 0}#stat .xpbar{margin-top:2px}}
+@media (max-height:600px){#stHex{width:150px;height:139px}}
+@media (orientation: landscape) and (max-height:380px){.strow{margin:0}.strow button{padding:1px 0}}
+@media (orientation: landscape) and (max-height:520px){#stat .card{padding-top:8px;padding-bottom:8px}#stat .row{margin-top:0}#stDesc{display:inline}#stFree{display:inline;margin-left:8px}}
+.ach{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:12px}
+.ach b{display:block;font-size:13px}
+.ach.lock{opacity:.45}
+.res-cause{text-align:center;font-size:28px;font-weight:800;margin:0}
+.res-cause.good{color:var(--good)} .res-cause.bad{color:var(--bad)}
+.res-text{text-align:center;color:var(--sub);font-size:13px;margin:4px 0 8px}
+.score{text-align:center;font-size:46px;font-weight:800;color:var(--toku);line-height:1.1}
+.rtitle{text-align:center;font-size:16px;font-weight:800;margin-bottom:8px}
+.brk{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:13px;background:var(--panel2);border-radius:10px;padding:8px 12px}
+.brk span:nth-child(even){text-align:right;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.stats div{background:var(--panel2);border-radius:10px;padding:6px;text-align:center;font-size:11px;color:var(--sub)}
+.stats b{display:block;font-size:18px;color:var(--ink)}
+.newach{margin-top:8px;font-size:13px;color:var(--good);text-align:center}
+#result .card{display:flex;flex-direction:column}
+#result .rL,#result .rR{display:contents}
+#rCause{order:1}#rText{order:2}#rScore{order:3}#rTitle{order:4}#rkRow{order:4}#rBrk{order:5}#rStats{order:6}#rAch{order:7}#rRank{order:8}#rNudge{order:8}
+#result .rR .row{order:9}#result .fbx{order:9}#bMyRp{order:9}#bToTitle{order:10}#rMiniBox{order:11}
+.modeinfo{font-size:12px;color:var(--sub);margin:-4px 0 6px;text-align:center}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:50;background:var(--bg);font-size:16px;color:var(--sub);text-align:center;padding:20px}
+.newb{display:inline-block;font-size:9px;font-weight:900;line-height:1;color:#fff;background:#e0303a;border-radius:5px;padding:2px 4px;margin-right:5px;vertical-align:2px;letter-spacing:.5px}
+.pill{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin:2px;color:var(--sub)}
+@media (max-height:700px){ html:not(.pland) .logo h1{font-size:44px} html:not(.pland) .btn{padding:9px;margin:6px 0} html:not(.pland) .btn.main,html:not(.pland) .btn.mainG,html:not(.pland) .btn.mainB{font-size:17px} html:not(.pland) #startBox{gap:3px} html:not(.pland) #startBox .sbw>.btn{padding-top:7px;padding-bottom:7px} html:not(.pland) #dailyRow .btn,html:not(.pland) #modesRow .btn{padding-top:7px;padding-bottom:7px} }
+@media (max-height:700px) and (orientation: portrait){ html:not(.pland) #result .btn{margin:3px 0;padding:8px} html:not(.pland) #result .stats{margin-top:5px} html:not(.pland) .res-text{margin:2px 0 4px} html:not(.pland) #result .newach{margin-top:4px} html:not(.pland) #result .score{font-size:36px;line-height:1.05} html:not(.pland) #result .btn{padding:7px} }
+/* ---------- 縦向きのスマホ（タイトル）：横画面と同じく箱をなくして電車を見せる。上にロゴ、下（親指の届くところ）にボタン ---------- */
+@media (orientation: portrait) and (max-width: 600px) {
+  html:not(.pland) #title{align-items:stretch;background:linear-gradient(180deg,rgba(8,10,14,.78),rgba(8,10,14,.2) 38%,rgba(8,10,14,.35) 55%,rgba(8,10,14,.85));padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  html:not(.pland) #title .card{width:100%;max-height:none;height:100%;background:none;border:0;box-shadow:none;padding:0;display:flex;flex-direction:column;gap:8px;overflow:visible}
+  html:not(.pland) #title .card>*{margin:0}
+  html:not(.pland) #title #inapp{order:0}
+  html:not(.pland) #title .namebox{order:1;justify-content:flex-end;flex-wrap:nowrap;white-space:nowrap}
+  html:not(.pland) #title .namebox input{flex:0 1 150px;min-width:60px;width:auto;padding:5px 8px}
+  html:not(.pland) #title .namebox .btn{padding:5px 9px}
+  html:not(.pland) #title .logo{order:2;margin:clamp(6px,4vh,40px) 0 auto}
+  html:not(.pland) #title .logo h1{font-size:clamp(44px,15vw,66px)}
+  html:not(.pland) #title #bLand{order:3}
+  html:not(.pland) #title #bSaveResume{order:3}
+  html:not(.pland) #title #startBox{order:4}
+  html:not(.pland) #title #bLoop,html:not(.pland) #title #bStart,html:not(.pland) #title #bClassic{font-size:clamp(17px,5vw,20px);padding:14px}
+  
+  html:not(.pland) #title #dailyRow{order:5}
+  html:not(.pland) #title #modesRow{order:6}
+  html:not(.pland) #title .row:not(#dailyRow):not(#modesRow){order:7}
+  html:not(.pland) #title #nameNote{order:8}
+  html:not(.pland) #title #bestLine{order:9}
+  html:not(.pland) #title #bPort{order:9}
+  html:not(.pland) #title .card>p.small:last-child{order:10}
+  html:not(.pland) #title .btn{margin:0;padding:9px 6px}
+  html:not(.pland) #title #bLoop,html:not(.pland) #title #bStart,html:not(.pland) #title #bClassic{padding:14px}
+  
+  html:not(.pland) #title .btn:not(.main):not(.mainG):not(.mainB), html:not(.pland) #title .namebox input{background:rgba(16,20,28,.9);border-color:rgba(255,255,255,.22)}
+  html:not(.pland) #title .row .btn{white-space:nowrap;font-size:clamp(12px,3.6vw,15px);padding:9px 2px;min-width:0}
+  html:not(.pland) #title .row:not(#dailyRow):not(#modesRow){gap:6px}
+  html:not(.pland) #title .row:not(#dailyRow):not(#modesRow) .btn{flex:1 1 auto;min-width:auto;padding:9px 4px;font-size:clamp(11px,3.4vw,15px)}
+  html:not(.pland) #title #dailyRow .btn,html:not(.pland) #title #modesRow .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  html:not(.pland) #title .small{margin:0}
+  html:not(.pland) #title .logo .tag{display:none}
+  html:not(.pland) #title #bLand, html:not(.pland) #title .small{text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8)}
+}
+/* 見極め線・今日のダイヤ・オンラインを、たちっぱ線の下に色ちがいの大きなボタンで（前の旧ダイヤ・環状線のように・2026-11-24・本人） */
+@media (orientation: portrait), (min-height: 521px) {
+  html:not(.pland) #title #dailyRow{display:flex;flex-direction:column;gap:5px}
+  html:not(.pland) #title #dailyRow .btn{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;width:100%;margin:0;padding:11px 16px!important;font-size:clamp(16px,4.6vw,18px)!important;font-weight:800;color:#fff;text-align:left;white-space:nowrap;line-height:1.15}
+  html:not(.pland) #title #dailyRow .btn .ic{font-style:normal;margin:0!important}
+  html:not(.pland) #title #dailyRow .btn .pill{margin:0 0 0 auto!important;font-size:10px;color:#fff;border-color:rgba(255,255,255,.6);background:rgba(0,0,0,.15);flex-shrink:0;max-width:none}
+  html:not(.pland) #title #dailyRow .btn .newb{position:static;margin:0;font-size:9px;padding:2px 4px}
+  html:not(.pland) #title #dailyRow .beta{display:inline-block;font-size:.62em;font-weight:900;background:#ffd447;color:#3a2600;border-radius:6px;padding:1px 5px;margin:0 0 0 -2px} /* オンラインはまだバランス調整中（2026-11-24・本人） */
+  html:not(.pland) #title #bStory{background:linear-gradient(180deg,#f0708a,#c23a5a)!important;border-color:#f8b4c4!important;box-shadow:0 4px 0 #6e1830}
+  html:not(.pland) #title #bMiki{background:linear-gradient(180deg,#5cb8e6,#2a7fb8)!important;border-color:#a8dcf5!important;box-shadow:0 4px 0 #154a6e}
+  html:not(.pland) #title #bDaily{background:linear-gradient(180deg,#f2a64e,#c46a18)!important;border-color:#f8cf98!important;box-shadow:0 4px 0 #6e3a0a}
+  html:not(.pland) #title #bOnline{background:linear-gradient(180deg,#a07af0,#6a44c4)!important;border-color:#cdb6fa!important;box-shadow:0 4px 0 #3a2278}
+}
+/* ---------- 横向きのスマホ（高さが低い画面） ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  #topL{width:min(32vw,250px)}
+  #station{padding:4px 8px} #stName{font-size:14px} #stSub{font-size:10px}
+  .bar{margin-top:3px;font-size:10px} .bar .t{height:9px}
+  #buffs{margin-top:3px}
+  #tokuBox{padding:2px 8px;min-width:70px} #toku{font-size:18px} #tokuBox small{font-size:9px}
+  #pauseBtn,#fsBtn,#tpvBtn{width:34px;height:34px;font-size:15px}
+  body.touch #skills{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:50%;gap:4px}
+  body.touch .sk{width:40px;height:42px;font-size:17px}
+  body.touch .sk small{font-size:9px;margin-top:1px}
+  body.touch #prompt{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px);font-size:13px;padding:5px 12px}
+  body.touch #target{top:calc(50% + 22px)}
+  body.touch #toasts{top:max(6px,env(safe-area-inset-top));left:calc(50% + 4vw);width:min(34vw,380px)}
+  .toast{font-size:12px;padding:3px 10px}
+  #warn{top:24%;font-size:24px}
+  .pop{font-size:17px}
+  #tbtns{width:160px;height:160px}
+  #bAct{width:78px;height:78px}
+  #bPunch{right:86px;bottom:2px;width:60px;height:60px}
+  #bGuard{right:10px;bottom:86px;width:60px;height:60px}
+  #bSleep{right:86px;bottom:70px;width:50px;height:50px}
+  #bTurn{right:88px;bottom:126px;width:46px;height:46px}
+  #joy{width:38%;height:78%}
+  body.touch.joyfix.joyR #joy{left:max(10px,env(safe-area-inset-left));right:auto}
+  body.touch.joyfix.joyR #tbtns,body.touch.joyfix.joyL1 #tbtns{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
+  #joyHint{width:76px;height:76px}
+  .screen{padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
+  .card{padding:12px 16px}
+  .logo h1{font-size:clamp(32px,7vw,54px)}
+  /* タイトル（案A）：箱をなくして電車を見せる。左に大きいロゴ、右に大きいボタン、下に遊び方・ランキング・実績 */
+  #title{align-items:stretch;background:linear-gradient(90deg,rgba(8,10,14,.8),rgba(8,10,14,.25) 50%,rgba(8,10,14,.72));padding:max(6px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  #title .card{width:100%;max-width:900px;margin:0 auto;max-height:none;background:none;border:0;box-shadow:none;padding:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto auto auto auto;column-gap:24px;row-gap:6px;align-content:center;overflow:visible}
+  #title .card>*{grid-column:2;margin:0}
+  #title #inapp{grid-column:1 / span 2;grid-row:1}
+  #title .namebox{grid-row:2;justify-content:flex-end;margin:0}
+  #title .logo{grid-column:1;grid-row:2 / span 4;align-self:center;text-align:left;margin:0}
+  #title .logo h1{font-size:clamp(40px,8.4vw,72px);transform:rotate(-4deg)}
+  #title .logo p{font-size:clamp(13px,2.2vw,19px)}
+  #title .logo .tag, #title #bestLine, #title #nameNote{display:none}
+  #title #startBox{grid-row:3;align-self:end}
+  #title #bLoop,#title #bStart,#title #bClassic{font-size:clamp(16px,2.6vw,21px);padding:clamp(8px,1.6vh,13px)}
+  
+  #title #dailyRow{grid-row:4}
+  #title #modesRow{grid-row:5}
+  #title #bLand, #title #bPort{grid-column:1;grid-row:6;align-self:end;width:auto;justify-self:start;text-align:left}
+  #title #bPort{padding:4px 10px;font-size:12px}
+  #title .card>p.small:last-child{grid-column:2;grid-row:6;align-self:end;text-align:right;margin:0}
+  #title .row:not(#dailyRow):not(#modesRow){grid-column:1 / span 2;grid-row:7}
+  #title .btn{margin:0;padding:7px}
+  #title .btn:not(.main):not(.mainG):not(.mainB), #title .namebox input{background:rgba(16,20,28,.9);border-color:rgba(255,255,255,.22)}
+  #title .namebox .btn{padding:5px 9px}
+  #title .namebox{flex-wrap:nowrap;white-space:nowrap;min-width:0}
+  #title .namebox input{flex:0 1 150px;min-width:60px;width:auto;padding:5px 8px}
+  #title #bLand, #title .small{text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8)}
+  #title #dailyRow .btn, #title #modesRow .btn{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,2.1vw,16px);padding:7px 4px}
+  #title #startBox .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #title #dailyRow .pill,#title #modesRow .pill{font-size:10px;padding:0 5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
+  body.touch #bLand.landed{display:none}
+  #online .card>p.small:first-of-type{display:none}
+  #online h2{margin-bottom:4px;font-size:17px}
+  #olMembers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+  .olm{padding:5px 8px;margin:3px 0}
+  .olcode{margin:0 0 4px} .olcode b{font-size:24px}
+  #online .btn{margin:4px 0;padding:7px}
+  #title #bLand{padding:2px;font-size:12px}
+  /* 結果：左に点数、右に内訳とボタン */
+  #result .card{width:min(820px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}
+  #result .rL,#result .rR{display:block}
+  .res-cause{font-size:22px} .score{font-size:40px}
+  .stats{margin-top:5px;gap:4px} .stats div{padding:3px} .stats b{font-size:14px} .brk{padding:6px 10px;font-size:12px}
+  #result .btn{margin:3px 0;padding:7px}
+}
+/* ---------- 疑似横向き（画面を 90 度回す）。上の「横向きのスマホ」と同じ並び。横向きの側を直したら python3 suwaritai/pland_css.py suwaritai/index.html で作り直す ---------- */
+html.pland, html.pland body{overflow:hidden}
+html.pland body{position:fixed;top:0;left:0;width:var(--ph);height:var(--pw);transform-origin:0 0;transform:translateX(var(--pw)) rotate(90deg)}
+html.pland #c{width:100%;height:100%}
+html.pland #topL{width:min(calc(var(--ph) * 32 / 100),250px)}
+html.pland #station{padding:4px 8px}
+html.pland #stName{font-size:14px}
+html.pland #stSub{font-size:10px}
+html.pland .bar{margin-top:3px;font-size:10px}
+html.pland .bar .t{height:9px}
+html.pland #buffs{margin-top:3px}
+html.pland #tokuBox{padding:2px 8px;min-width:70px}
+html.pland #toku{font-size:18px}
+html.pland #tokuBox small{font-size:9px}
+html.pland #pauseBtn, html.pland #fsBtn, html.pland #tpvBtn{width:34px;height:34px;font-size:15px}
+html.pland body.touch #skills{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:50%;gap:4px}
+html.pland body.touch .sk{width:40px;height:42px;font-size:17px}
+html.pland body.touch .sk small{font-size:9px;margin-top:1px}
+html.pland body.touch #prompt{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px);font-size:13px;padding:5px 12px}
+html.pland body.touch #target{top:calc(50% + 22px)}
+html.pland body.touch #toasts{top:max(6px,env(safe-area-inset-top));left:calc(50% + calc(var(--ph) * 4 / 100));width:min(calc(var(--ph) * 34 / 100),380px)}
+html.pland .toast{font-size:12px;padding:3px 10px}
+html.pland #warn{top:24%;font-size:24px}
+html.pland .pop{font-size:17px}
+html.pland .pop.ko{font-size:40px}
+html.pland .pop.parry{font-size:26px}
+html.pland #tbtns{width:160px;height:160px}
+html.pland #bAct{width:78px;height:78px}
+html.pland #bPunch{right:86px;bottom:2px;width:60px;height:60px}
+html.pland #bGuard{right:10px;bottom:86px;width:60px;height:60px}
+html.pland #bSleep{right:86px;bottom:70px;width:50px;height:50px}
+html.pland #bTurn{right:88px;bottom:126px;width:46px;height:46px}
+html.pland #joy{width:38%;height:78%}
+html.pland body.touch.joyfix.joyR #joy{left:max(10px,env(safe-area-inset-left));right:auto}
+html.pland body.touch.joyfix.joyR #tbtns, html.pland body.touch.joyfix.joyL1 #tbtns{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
+html.pland #joyHint{width:76px;height:76px}
+html.pland .screen{padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
+html.pland .card{padding:12px 16px}
+html.pland .logo h1{font-size:clamp(32px,calc(var(--ph) * 7 / 100),54px)}
+html.pland #title{align-items:stretch;background:linear-gradient(90deg,rgba(8,10,14,.8),rgba(8,10,14,.25) 50%,rgba(8,10,14,.72));padding:max(6px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+html.pland #title .card{width:100%;max-width:900px;margin:0 auto;max-height:none;background:none;border:0;box-shadow:none;padding:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto auto auto auto;column-gap:24px;row-gap:6px;align-content:center;overflow:visible}
+html.pland #title .card>*{grid-column:2;margin:0}
+html.pland #title #inapp{grid-column:1 / span 2;grid-row:1}
+html.pland #title .namebox{grid-row:2;justify-content:flex-end;margin:0}
+html.pland #title .logo{grid-column:1;grid-row:2 / span 4;align-self:center;text-align:left;margin:0}
+html.pland #title .logo h1{font-size:clamp(40px,calc(var(--ph) * 8.4 / 100),72px);transform:rotate(-4deg)}
+html.pland #title .logo p{font-size:clamp(13px,calc(var(--ph) * 2.2 / 100),19px)}
+html.pland #title .logo .tag, html.pland #title #bestLine, html.pland #title #nameNote{display:none}
+html.pland #title #startBox{grid-row:3;align-self:end}
+html.pland #title #bLoop,html.pland #title #bStart,html.pland #title #bClassic{font-size:clamp(16px,calc(var(--ph) * 2.6 / 100),21px);padding:clamp(8px,calc(var(--pw) * 1.6 / 100),13px)}
+
+html.pland #title #dailyRow{grid-row:4}
+html.pland #title #modesRow{grid-row:5}
+html.pland #title #bLand, html.pland #title #bPort{grid-column:1;grid-row:6;align-self:end;width:auto;justify-self:start;text-align:left}
+html.pland #title #bPort{padding:4px 10px;font-size:12px}
+html.pland #title .card>p.small:last-child{grid-column:2;grid-row:6;align-self:end;text-align:right;margin:0}
+html.pland #title .row:not(#dailyRow):not(#modesRow){grid-column:1 / span 2;grid-row:7}
+html.pland #title .btn{margin:0;padding:7px}
+html.pland #title .btn:not(.main):not(.mainG):not(.mainB), html.pland #title .namebox input{background:rgba(16,20,28,.9);border-color:rgba(255,255,255,.22)}
+html.pland #title .namebox .btn{padding:5px 9px}
+html.pland #title .namebox{flex-wrap:nowrap;white-space:nowrap;min-width:0}
+html.pland #title .namebox input{flex:0 1 150px;min-width:60px;width:auto;padding:5px 8px}
+html.pland #title #bLand, html.pland #title .small{text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8)}
+html.pland #title #dailyRow .btn, html.pland #title #modesRow .btn{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,calc(var(--ph) * 2.1 / 100),16px);padding:7px 4px}
+html.pland #title #startBox .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.pland #title #dailyRow .pill, html.pland #title #modesRow .pill{font-size:10px;padding:0 5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
+html.pland body.touch #bLand.landed{display:none}
+html.pland #online .card>p.small:first-of-type{display:none}
+html.pland #online h2{margin-bottom:4px;font-size:17px}
+html.pland #olMembers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+html.pland .olm{padding:5px 8px;margin:3px 0}
+html.pland .olcode{margin:0 0 4px}
+html.pland .olcode b{font-size:24px}
+html.pland #online .btn{margin:4px 0;padding:7px}
+html.pland #title #bLand{padding:2px;font-size:12px}
+html.pland #result .card{width:min(820px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}
+html.pland #result .rL, html.pland #result .rR{display:block}
+html.pland .res-cause{font-size:22px}
+html.pland .score{font-size:40px}
+html.pland .stats{margin-top:5px;gap:4px}
+html.pland .stats div{padding:3px}
+html.pland .stats b{font-size:14px}
+html.pland .brk{padding:6px 10px;font-size:12px}
+html.pland #result .btn{margin:3px 0;padding:7px}
+html:not(.pland) #title #bLoop,html:not(.pland) #title #bStart,html:not(.pland) #title #bClassic{padding-top:9px;padding-bottom:9px}
+@media (max-height:700px){ html:not(.pland) #title #bLoop,html:not(.pland) #title #bStart,html:not(.pland) #title #bClassic{padding-top:4px;padding-bottom:3px} }
+@media (max-height:460px){ html.pland #title #bLoop,html.pland #title #bStart,html.pland #title #bClassic,html:not(.pland) #title #bLoop,html:not(.pland) #title #bStart,html:not(.pland) #title #bClassic{padding-top:3px;padding-bottom:3px} } /* 横向きのスマホ */ /* 小さいスマホ：環状線・たちっぱ線の大きなボタンを少しつめて 1 画面に */
+#bLoop small.lnow{color:#fff;opacity:1;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+#joinWait .jwb{display:flex;gap:8px;justify-content:center}#joinWait .jwb .btn{width:auto;flex:1}#joinWait #jwGo{color:#7dffa0}
+body.noTurn #bTurn{display:none!important} /* 振り向くボタンを出さない（2026-11-18・本人：ジャマ。片手モード以外ははじめ出さない） */
+.svAsk{order:8;margin:6px 0;padding:9px 10px;border:2px solid #ffd447;border-radius:14px;background:rgba(255,212,71,.1);color:#fff;font-weight:900;font-size:14px;line-height:1.3;width:100%}.svAsk small{display:block;font-size:11.5px;font-weight:700;color:var(--sub);margin-top:2px}
+#svBox{position:fixed;inset:0;z-index:125;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px}#svBox.hidden{display:none}#svBox .rbc{position:relative;width:min(440px,100%);max-height:86vh;overflow:auto;background:var(--panel,#1b1f29);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:16px 16px 14px;color:#fff;text-align:left}#svBox .rbx{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:16px}#svBox .rbc{background:#1b1f29!important}#svBox .rbc label{display:block;margin:8px 0 0;font-size:13px;font-weight:800}#svBox textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:14px;resize:vertical;user-select:text;-webkit-user-select:text}#svBox .svN{font-size:12.5px;color:var(--sub);margin:4px 0}#svBox .svE{color:#ff9c8f;font-size:12.5px;min-height:1em;margin:6px 0}#svBox h3{margin:0 30px 4px 0}
+#qPoll{order:8;margin:6px 0;padding:8px 10px;border:2px solid #7fd1ff;border-radius:14px;background:rgba(127,209,255,.08);text-align:center}#qPoll b{display:block;color:#bfe7ff;font-size:14px}#qPoll small{display:block;font-size:11.5px;color:var(--sub);margin-top:2px}#qPoll div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px}#qPoll .btn{margin:0;padding:8px 4px;font-size:12.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#startBox .sbLoop,#startBox .sbClassic,.howLoop{display:none!important} /* 環状線と旧ダイヤはホームからかくす（2026-11-21・本人：あまり遊ばれていない。作りは残す。開発者の「ほかの路線」からは環状線を試せる） */
+#ePoll{order:8;margin:6px 0;padding:8px 10px;border:2px solid #7fd1ff;border-radius:14px;background:rgba(127,209,255,.08);text-align:center}#ePoll b{display:block;color:#bfe7ff;font-size:13.5px;line-height:1.35}#ePoll small{display:block;font-size:11.5px;color:var(--sub);margin-top:2px}#ePoll div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}#ePoll .btn{margin:0;padding:8px 3px;font-size:12.5px;line-height:1.25;min-width:0}
+/* たちっぱ線だけになったので、ボタンを大きく（2026-11-22・本人：画面が寂しい） */
+html #title #startBox .sbw>#bStart{font-size:clamp(26px,8vw,34px);padding-top:22px;padding-bottom:22px;letter-spacing:.04em}
+@media (min-height:780px){ html:not(.pland) #title #startBox .sbw>#bStart{font-size:clamp(28px,9vw,38px);padding-top:30px;padding-bottom:30px} }
+@media (max-height:700px){ html #title #startBox .sbw>#bStart{font-size:clamp(24px,7vw,30px);padding-top:14px;padding-bottom:14px} }
+html.pland #title #startBox .sbw>#bStart{font-size:clamp(22px,calc(var(--ph) * 3.6 / 100),30px);padding-top:12px;padding-bottom:12px}
+html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
+/* ホームのボタンのかたまりを上へ（2026-11-22・本人：全体的に上にしてバランスを）：前はロゴの下の余白が残り全部で、ボタンがいちばん下に寄っていた。余白をロゴの下といちばん下に半分ずつ */
+@media (orientation: portrait) and (max-width: 600px) { html:not(.pland) #title .card>#titleFoot{margin-bottom:auto!important} }
+#storyList .stg{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px}
+#storyList .stg b{font-size:16px}
+#storyList .stg .sts{float:right;color:#ffd447;letter-spacing:2px}
+#storyList .stg small{display:block;color:var(--sub);font-size:12px;margin-top:3px;font-weight:normal}
+#storyList .stg.lock{opacity:.5}
+#storyList .stg.ev{border-color:#ffd447;background:rgba(255,212,71,.08)}
+.stStars{font-size:26px;color:#ffd447;letter-spacing:4px}
+.stStars i,#storyList .sts i{font-style:normal;color:#555}
+.stChk{display:inline-block;text-align:left;font-size:13px;line-height:1.6}
+#viewFx{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;text-align:center;z-index:30;background:radial-gradient(ellipse at center,rgba(255,240,200,.35),rgba(0,0,0,0) 70%);padding:24px 36px}
+#viewFx.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#viewFx b{display:block;font-size:84px;line-height:1.1}
+#viewFx span{display:block;font-size:17px;font-weight:800;color:#fff;text-shadow:0 2px 3px #000,0 0 8px #000;white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">電車を待っています…</div>
+
+<div id="fx"><div id="hitFlash"></div><div id="koFlash"></div><div id="lowFx"></div><div id="sleepFx">（狸寝入り中…）</div><div id="viewFx"><b></b><span></span></div></div>
+
+<div id="spBar" class="hidden"><span class="rpTag">👀 観戦中</span><span id="spName"></span><button id="spTpv">🎥 3人称</button><button id="spNext">次の人 ▶</button><button id="spQuit">✕</button></div>
+<div id="rpBar" class="hidden"><div class="rpTop"><span class="rpTag">🎬 リプレイ</span><span id="rpName"></span><button id="rpHide" title="操作のバーをかくす／出す">▾ かくす</button></div><div class="rpCtl"><button id="rpPlay">⏸</button><button id="rpSpeed">1×</button><button id="rpPrevP" class="hidden">◀ 前の人</button><button id="rpTpv">🎥 3人称</button><button id="rpNextP" class="hidden">次の人 ▶</button><button id="rpWho" class="hidden" title="見る人を切りかえる"></button><button id="rpLike">🤍 いいね</button><button id="rpVid" class="hidden" title="いちばん大きな出来事を自動で選んで動画にする">📹 おまかせ</button><button id="rpClip" class="hidden" title="始まりと終わりを自分で選んで動画にする（最大 1 分）">✂ 選ぶ</button><button id="rpClose">✕ 終わる</button></div><div id="rpSeek" title="ドラッグで好きなところへ"><div class="rpProgW"><i id="rpProg"></i><i id="rpClipR"></i></div><i id="rpHead"></i><i class="rph" id="rpHA">[</i><i class="rph" id="rpHB">]</i></div><div id="rpTime"></div><div id="clipBox" class="hidden"><div class="cbRow"><button id="cbA">[ 開始をここに</button><button id="cbB">終了をここに ]</button></div><div class="cbRow"><button id="cbPlay">▶ 範囲を見る</button><button id="cbGo" class="go">🎬 動画にする</button><button id="cbX">やめる</button></div><div id="cbNote"></div></div><div class="rpMark">スワリタイ！ robit-devworks.github.io/suwaritai</div></div>
+<div id="rpEnd" class="hidden"><div class="card"><h3 id="rpEndT"></h3><button class="btn main" id="rpLike2">🤍 いいね</button><button class="btn sub2" id="rpAgain">もう一度見る</button><button class="btn sub2" id="rpBack">ランキングにもどる</button></div></div>
+<div id="vidBox" class="hidden"></div>
+<div id="shareMenu" class="hidden"><div class="card"><h3>📣 シェアする</h3>
+  <div id="smTop">
+    <a class="btn" id="smText" target="_blank" rel="noopener" style="text-decoration:none">📝 文だけ（𝕏 に投稿）</a>
+    <button class="btn" id="smCard">🖼 スコアカード（画像）</button>
+    <button class="btn" id="smVid">🎬 動画</button>
+    <p class="small" id="smVidNote" style="margin:2px 0 6px;color:var(--sub)"></p>
+  </div>
+  <div id="smVidBox" class="hidden">
+    <button class="btn main" id="smAuto">📹 おまかせ（すぐできる）</button>
+    <p class="small" style="margin:0 0 8px;color:var(--sub)">いちばん大きな出来事を自動で選んで、15 秒くらいの動画にします</p>
+    <button class="btn" id="smClip">✂ 自分で選ぶ</button>
+    <p class="small" style="margin:0 0 8px;color:var(--sub)">リプレイを見ながら「✂ 選ぶ」で始まり、もう一度押して終わり（最大 1 分）</p>
+    <button class="btn sub2" id="smBack">← もどる</button>
+  </div>
+  <button class="btn sub2" id="smClose">とじる</button>
+</div></div>
+<div id="lobbyBan" class="hidden"></div>
+<div id="hud" class="hidden">
+  <div id="carryCard" class="hidden"></div>
+  <div id="rookieTag" class="hidden" title="ランキングには載りません">🔰 見習い乗車</div>
+  <div id="ruleTag" class="hidden" title="今日のダイヤの特別ルール"></div>
+  <div id="repTag" class="hidden"></div>
+  <div id="vrBusy" class="hidden"><div class="vrT"><span class="vrDot"></span><span id="vrMsg">🎬 動画を作成中…</span><b id="vrPct">0%</b></div><div class="vrBar"><i id="vrBarI"></i></div><small id="vrSub">終わるまでこのまま待ってね（画面を閉じないで）</small></div>
+  <div id="topL">
+    <div id="station"><div id="stName">—</div><div id="stSub"></div><div id="stProg"><i></i></div><div id="stBoss" class="hidden"></div></div>
+    <div class="bar" id="stamBar"><b>体力</b><div class="t"><i id="stamF"></i></div><span class="v" id="stamV">100</span></div>
+    <div class="bar" id="mindBar"><b style="color:#7ad7ff">精神</b><div class="t"><i id="mindF"></i></div><span class="v" id="mindV">100</span></div>
+    <div class="bar" id="karmaBar"><b style="color:#d7a6ff">カルマ</b><div class="t"><i id="karmaF" style="width:0"></i></div><span class="v" id="karmaV">0</span></div>
+    <div id="buffs"></div>
+  </div>
+  <div id="topR">
+    <div><div id="tokuBox"><small>スコア</small><div id="toku">0</div><div id="wallet" title="スキルに使える徳（使ってもスコアは減りません）">🙏 徳 <b id="walletV">0</b></div><div id="combo"></div></div><div id="mpBoard" class="hidden"></div></div>
+    <button id="tpvBtn" aria-label="1人称と3人称を切りかえる">🎥</button>
+    <button id="fsBtn" class="fs-btn" aria-label="全画面">⛶</button>
+    <button id="pauseBtn" aria-label="一時停止">Ⅱ</button>
+  </div>
+  <div id="cross"></div><div id="thGauge" class="hidden"><i></i><b>🎯</b></div>
+  <div id="target" class="hidden"><h4 id="tName"></h4><div id="tNotes"></div></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="guideMsg" class="hidden"></div>
+  <div id="tut" class="hidden"><div class="tt"><b id="tutT"></b><button id="tutSkip">スキップ ›</button></div><div id="tutD"></div><div id="tutBtns" class="hidden"><button class="btn main" id="tutGo">🚃 出発する（たちっぱ線）</button><button class="btn sub2" id="tutEnd">タイトルへ</button></div></div>
+  <div id="toasts"></div>
+  <div id="pops"></div>
+  <div id="warn" class="hidden"><span>⚠ 揺れるぞ！</span><small id="warnSub">[Space] で踏ん張れ！</small></div>
+  <div id="ann" class="hidden"></div>
+  <div id="pcHint" class="hidden"></div>
+  <div id="skills"></div>
+  <div id="gestW" class="hidden"><div id="gestPop" class="hidden"><button data-g="board">🪧<small>掲示板</small></button><button data-g="watch">⌚<small>時計</small></button><button data-g="pack">🎒<small>荷物</small></button></div><button id="bGest" title="しぐさ（8・9・0 キー）">🎭<small>しぐさ</small></button></div>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="joy"><div id="joyHint">移動</div><div id="joyBase"><i id="joyRing"></i><div id="joyKnob"></div></div></div>
+  <div id="tbtns">
+    <button class="tb" id="bAct"><span>✋</span><em id="bActL" style="font-style:normal">アクション</em></button>
+    <button class="tb" id="bPunch"><span>👊</span>パンチ</button>
+    <button class="tb" id="bGuard"><span>🛡</span>踏ん張る</button>
+    <button class="tb hidden" id="bSleep"><span style="font-size:18px">😪</span>狸寝入り</button>
+    <button class="tb" id="bTurn"><span style="font-size:18px">🔄</span>振り向く</button>
+  </div>
+</div>
+
+<!-- タイトル -->
+<div id="title" class="screen hidden">
+  <div class="card">
+    <!-- X などのアプリの中で開いたときの案内 -->
+    <div id="inapp" class="hidden"><span id="inappText"></span><button id="inappLand">📱 横画面</button><button id="inappClose" aria-label="閉じる">✕</button></div>
+    <div class="logo" id="logo"><h1>スワリタイ！</h1><p>〜 降りる人を見極めろ 〜</p><span class="tag">電車FPS・善行と煩悩のサバイバル</span></div>
+    <button class="btn sub2 hidden" id="bSaveResume" style="margin:0 0 6px;border-color:#7fd1ff;color:#bfe7ff">▶ 続きから</button>
+    <button class="land-hint" id="bLand">📱 横向きでも遊べるよ！ <u>横画面にする</u></button>
+    <div id="startBox"><div class="sbw"><button class="btn mainG" id="bStart">🚃 たちっぱ線</button><button class="rq" data-rule="normal" aria-label="たちっぱ線のルール">？<small>ルール</small></button></div><div class="sbw sbLoop"><button class="btn main" id="bLoop">🔄 環状線<span class="beta">β 調整中</span><small class="md">（CPU・プレイヤー乱入モード）</small></button><button class="rq" data-rule="loop" aria-label="環状線のルール">？<small>ルール</small></button></div><div class="sbw sbClassic"><button class="btn mainB" id="bClassic">🕰 旧ダイヤ<small class="md">（前の遊び方）</small></button><button class="rq" data-rule="classic" aria-label="旧ダイヤのルール">？<small>ルール</small></button></div></div>
+    <div id="svBox" class="hidden"><div class="rbc"><button class="rbx" id="svX" aria-label="とじる">✕</button><h3>📝 スワリタイのアンケート</h3><p class="svN">いつも遊んでくれてありがとう！ 思ったことを、短くてもいいので教えてください（どれか 1 つでも OK）。名前や連絡先などの個人の情報は書かないでね。</p><label>👍 いいところ・好きなところ<textarea id="svG" maxlength="300" rows="3"></textarea></label><label>👎 いやなところ・むずかしいところ<textarea id="svB" maxlength="300" rows="3"></textarea></label><label>💡 こうなったらいいな<textarea id="svW" maxlength="300" rows="3"></textarea></label><p class="svE" id="svE"></p><button class="btn main" id="svGo">📨 送る（🎫 名前ガチャチケット 3 枚）</button></div></div>
+    <div id="ruleBox" class="hidden"><div class="rbc"><button class="rbx" aria-label="とじる">✕</button><h3 id="ruleT"></h3><ul id="ruleL"></ul><button class="btn main" id="ruleGo">出発する</button></div></div>
+    <div class="row" id="dailyRow"><button class="btn" id="bStory"><span class="newb">NEW</span><i class="ic">📖</i>ストーリー <span class="pill" id="storyPill">☆0</span></button><button class="btn" id="bMiki"><i class="ic">👀</i>見極め線 <span class="pill">しぐさで読む</span></button><button class="btn" id="bDaily"><i class="ic">📅</i>今日のダイヤ <span class="pill" id="dailyBest">-</span></button><button class="btn hidden" id="bOnline"><span class="newb">NEW</span><i class="ic">🌐</i>オンライン<span class="beta">β 調整中</span> <span class="pill">対戦・レート戦</span></button></div>
+    <div class="row" id="modesRow"><button class="btn sub2" id="bModes">🔒 ほかの路線</button><button class="btn sub2 hidden" id="bVideo"><i class="ic">🎬</i>動画で見る <span class="pill">PV・作者の実況プレイ</span></button><button class="btn sub2" id="bOthers"><i class="ic">🎮</i>別のゲーム</button></div>
+    <div class="row"><button class="btn sub2" id="bHow"><i class="ic">📖</i>遊び方</button><button class="btn sub2" id="bRank"><i class="ic">🏆</i>ランキング</button><button class="btn sub2" id="bAch"><i class="ic">🎖</i>実績</button><button class="btn sub2" id="bStat"><i class="ic">📊</i>Lv<span id="lvTxt">1</span><i id="lvDot" class="hidden">●</i></button></div>
+    <div class="namebox"><span class="nmlbl">乗客名</span> <button class="btn sub2" id="bName" title="名前ガチャ"><span id="nameShow">-</span> 🎲</button><input id="nameIn" type="hidden"><button class="btn sub2" id="bNews" title="お知らせ" style="width:auto;margin:0;padding:6px 10px;position:relative">📰<i id="newsDot" class="hidden"></i></button><button class="btn sub2" id="bSnd" style="width:auto;margin:0;padding:6px 10px">🔊</button><button class="btn sub2 fs-btn" id="bFs" style="width:auto;margin:0;padding:6px 10px">⛶ 全画面</button></div>
+    <p class="small" id="nameNote" style="color:var(--toku);min-height:0"></p>
+    <p class="small" id="bestLine"></p>
+    <button class="btn sub2 hidden" id="bPort">📱 縦画面にもどす</button>
+    <p class="small" id="titleFoot" style="margin:2px 0 0"><a href="https://robit-devworks.github.io/suwaritai/pondashi/" style="color:var(--sub);white-space:nowrap">🧪 ポン出し版はこちら</a>　<a class="follow-x" href="https://x.com/intent/follow?screen_name=ROBITdesuyo" target="_blank" rel="noopener" style="color:var(--sub);white-space:nowrap">𝕏 作者をフォロー</a>　<a class="follow-yt" href="https://www.youtube.com/@futarigurashi_games?sub_confirmation=1" target="_blank" rel="noopener" style="color:var(--sub);white-space:nowrap">▶ 作者の YouTube を登録</a></p>
+  </div>
+</div>
+
+<div id="story" class="screen hidden">
+  <div class="card">
+    <h2>📖 ストーリー</h2>
+    <p class="small" style="color:var(--sub);margin:0 0 8px">☆1 クリア（倒れずに着く）・☆2 お題・☆3 目標スコア。☆1 でも次へ進めます（ランキングには載りません）</p>
+    <div id="storyList"></div>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<div id="modes" class="screen hidden">
+  <div class="card">
+    <h2>路線・練習・感度調整</h2>
+    <div id="modeList"></div>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<div id="howto" class="screen hidden">
+  <div class="card howto">
+    <h2>遊び方</h2>
+    <p class="small fbx" data-from="遊び方">🐛 不具合・要望・よかったところは <a class="fb-x" href="https://twitter.com/intent/tweet?text=%23%E3%82%B9%E3%83%AF%E3%83%AA%E3%82%BF%E3%82%A4%20" target="_blank" rel="noopener">#スワリタイ でつぶやいてね</a>！ 作者が見て直します</p>
+    <div class="row" id="howVideo" style="margin:0 0 4px"><a class="btn sub2 vid1" target="_blank" rel="noopener" style="text-decoration:none">🎬 どんなゲーム？（1 分）</a><a class="btn sub2 vid3" target="_blank" rel="noopener" style="text-decoration:none">📖 くわしい遊び方（3 分）</a></div>
+    <button class="btn" id="bTut" style="margin:0 0 6px">🎓 チュートリアルをやる（1 分）</button>
+    <p>ここは各駅停車「たちっぱ線」。<b>立っていると体力が減り</b>、0になると倒れて終わり。<br><b>🧠 精神</b>は、仮病にだまされる・目の前で席を取られる・逆ギレされる・うるさい人の近くにいる…などで減り、0になると心が折れて終わり（座る・善いことで回復）。<br>降りそうな人を見極めて<b>前に立ち、空いた瞬間に座れ！</b> 終点「やっと座れ橋」をめざそう。</p>
+    <h3>降りる人のサイン</h3>
+    <ul>
+      <li>🪧 電光掲示板を何度もチラ見する人は、もうすぐ降りる</li>
+      <li>⌚ 時計を見る・🎒 荷物をまとめ始めたら、次の駅かも</li>
+      <li>💤 熟睡している人はしばらく降りない……たぶん</li>
+      <li>🗺 観光客はずっと掲示板を見ている（ひっかけ注意）</li>
+      <li>🏫 学生は学園前、👔 サラリーマンはオフィス街……駅にも性格がある</li>
+      <li>👜 <b>かばんを膝に乗せて持ち手をにぎる</b>・📱 スマホや本を<b>しまう</b>・前かがみに<b>浅く座り直す</b>のは、降りる直前のしぐさ</li>
+      <li>😬 何度も掲示板を見て<b>そわそわ</b>（足をゆする・きょろきょろ）している人も、そろそろ</li>
+      <li>🎭 <b>フェイント</b>に注意：かばんは膝に乗せたのに、スマホから目を離さない人は降りない</li>
+      <li>人に照準を合わせると「様子」が見える。よく観察しよう</li>
+    </ul>
+    <h3>善行で「徳」をためる</h3>
+    <ul>
+      <li>🪑 お年寄り・妊婦さん・ケガ人・子連れに<b>席を譲る</b>（また立つことになる）</li>
+      <li>👛 <b>落とし物</b>を拾って持ち主へ（拾うと腰にくる）。持ち主のヒントを頼りに。持ち主が降りたら、停車中に開いたドアの近くで駅員に届けられる。足もとを見てアクションで床に置ける</li>
+      <li>👊 <b>絡み屋をパンチで撃退</b>（ほかの乗客にしつこく絡む人。大きな徳。でも反撃される）。相手が構えた瞬間に殴るとカウンター！ パンチが当たる直前にガードを押すとパリィ（相手がよろめいて、しばらくパンチが必ず通る）。 非常通報ボタンなら安全だが徳は少なめ</li>
+      <li>🎯 落とし物を持っているときのパンチは<b>投げる</b>：長押しでためるほど遠くへ（赤い輪が落ちる所）。悪者にはパンチ 1 発分（まれに出る<b>入れ歯は 3 発分・謎の巻物は 5 発分</b>）。<b>頭に当てると 1.5 倍</b>（照準の高さを頭に合わせる・金色の輪になったら頭）、関係ない人に当てるとカルマ。座っている人には、パンチも投げた物も効かない</li>
+      <li>🕵 床の落とし物や寝ている人の財布を盗む<b>泥棒</b>もいる。殴ると逃げるので、追いかけてもう一発で撃退</li>
+      <li>📢 <b>迷惑客に注意</b>：音もれヘッドホン・においのきつい弁当・説教おじさん・リュック背負いっぱなし・ドア前から動かない人。近くにいると精神が減る。注意すると徳（こわい人は逆ギレ。人まちがいにも注意）</li>
+      <li>善行を続けると<b>コンボ</b>で徳が増える</li>
+    </ul>
+    <h3>⚠ ボス駅</h3>
+    <ul>
+      <li>駅名が<b>ボス駅</b>に変わると、困った人たちがどっと乗ってくる（手前で予告あり）。次の駅までに片付けるとボーナス、残すと精神が減る。<b>1 人までなら残してもクリア</b>。左上の駅名の下に「あと N 人」が出る</li>
+      <li>初級：体育大学前・動物園前・撮り鉄の聖地・選挙事務所前・遊園地前</li>
+      <li>中級：不良高校前・花火大会前（体力 40 以上で耐える）・競馬場前・忍者の里（見破る）・女性専用車両の乗換駅（手を挙げて通る・ミスは 1 回まで）</li>
+      <li>最終：うらめし霊園前（🧂 塩で除霊）・終電の飲み屋街・魔王城前（車両の魔王）</li>
+    </ul>
+    <h3 class="howLoop">🔄 環状線 β（ライバルと席の取り合い）</h3>
+    <ul class="howLoop">
+      <li>ホームからスタート。ドアが開いたら乗りこんで、空いている席を取り合う。12 駅で 1 周（駅の並びはその日みんな同じ）</li>
+      <li>🚉 <b>乱入</b>：環状線に乗ると、いま走っているほかのプレイヤーの電車をさがして、次の駅から乱入する（なければ自分の電車が走り出して、ほかの人の乱入を待つ）。空いた席には駅ごとに <b>🤖 CPU</b> のライバルが乗ってくる（本物のプレイヤーの遊び方をまねている）</li>
+      <li>🕵 <b>だれがライバルか分からない</b>：ライバルもふつうの乗客と同じ見た目。狙ってもふつうの乗客にしか見えない。動きで見破ろう</li>
+      <li>🎭 <b>しぐさ</b>：画面の右の「🎭 しぐさ」ボタン（PC は <b>8・9・0</b> キー）で「🪧 掲示板をチラ見・⌚ 時計を見る・🎒 荷物をまとめる（座っているときだけ）」の<b>ふり</b>ができる。乗客にまぎれたり、降りるふりでライバルを前で待たせたり（CPU もだまされる）</li>
+      <li>👊 ライバルを殴ると体力 −8。<b>具合が悪そうな顔</b>（体力 20 以下）ならトドメでスコア +150（カルマもたまる）。落とし物を投げてもいい</li>
+      <li>🚨 <b>殴られたら 20 秒以内</b>に、ドア横の<b>非常通報ボタン</b>で「駅員に通報」→ 殴った人はその場で連行。画面に残り時間が出る</li>
+      <li>🫸 立っている人が道をふさいでいたら、そのまま進むと押しのけられる（1 人ごとに精神 −2）</li>
+      <li>💪 強制どかし・🌀 洗脳ビームは、座っているライバルにも使える</li>
+      <li>👶 ときどき<b>ベビーカー</b>が乗ってくる。赤ちゃんをいちばん先に笑わせた人はカルマが全部消える（手を振ると 4 割で笑う）</li>
+      <li>😇 善行を積むほど良い人度が上がって、お年寄りが寄ってくる（譲れば徳）</li>
+      <li>💀 倒れたら終わり。そのあと倒した相手の視点で見続けられる。🎥 結果画面の<b>キルカメラ</b>でやられた瞬間を見返せる</li>
+    </ul>
+    <h3>🚃 いろいろな路線</h3>
+    <ul>
+      <li><b>👀 見極め線</b>：様子のカードなし。しぐさだけで降りる人を読む。座ると一気に回復して、お年寄りに席を譲ったらまた読む。読みが当たり続けるとコンボ</li>
+      <li><b>📅 今日のダイヤ</b>：今日はみんな同じ電車。毎日ちがう「今日のルール」つき（目利きの日・大揺れの日・スキル半額の日 など）</li>
+      <li><b>🔰 練習乗車</b>（路線・練習）：体力・精神が減らない。連行されても続く。操作やボタンの位置を試すのにも。まずは慣れたい人に（最終ボス駅は本番だけ）</li>
+      <li><b>⚠ ボス駅ラッシュ</b>（路線・練習）：毎駅がボス駅。倒れるまでにいくつクリアできるか</li>
+    </ul>
+    <h3>カルマに注意</h3>
+    <ul>
+      <li>関係ない人を殴る・無理やりどかす・洗脳する・譲るべき人を無視すると<b>カルマ</b>がたまる</li>
+      <li>カルマが100になると<b>駅員に連行</b>されて終わり</li>
+      <li>🕵 乗客の中には<b>変装した駅員</b>がまざっていることも。近く（6m 以内）で悪いことをすると「変装した駅員に見られていた！」で、カルマが <b>2 倍</b>。<b>強制どかしを見られたら、その場で連行</b>（寝ている駅員は見ていない）</li>
+    </ul>
+    <h3>スキル（徳で買う）</h3>
+    <div id="skillHelp"></div>
+    <p class="small">使うスキルは「Lv」の画面の<b>🎒 スキルのセット</b>で 7 つまで選べます。<b>👴 変装</b>は座っている人の前に立つと席を譲ってもらえる…かも（バレるとカルマ）。オンラインではほかのプレイヤーにもお年寄りに見えて、譲った人は精神が減ります</p>
+    <h3>🌐 オンライン（β）</h3>
+    <ul>
+      <li><b>🎲 ランダムマッチ</b>：待合室のだれかと対戦。<b>🏅 レート戦（β）</b>：レートの近い人と対戦して、対戦レートが上下する</li>
+      <li><b>合言葉の部屋</b>（友だちと）：2〜4 人（CPU なし・人間だけ）。7 駅の短い路線で、いちばんスコアが高い人の勝ち</li>
+      <li><b>🤝 共闘</b>：部屋のホストが選べる。みんなの合計スコアで勝負。倒れた仲間はそばで「💊 復活させる」（徳を使う。足りなければスコアから）。人数ごとの共闘ランキングあり</li>
+      <li>ひとりで遊んでいるときに、募集中の部屋や待っている人がいると上に出る。参加すると今のプレイは保存されて、タイトルの「▶ 続きから」で再開できる</li>
+      <li>ライバルを殴ると、相手はよろけるだけ（体力 −8）で、自分のカルマ +15。<b>具合が悪そうな顔</b>（体力 20 以下）ならトドメを刺せる（カルマ +25）</li>
+      <li>⚔ 対戦は<b>脱落なし</b>：みんな<b>徳 30</b> を持ってスタート。膝が笑う・KO・連行・心が折れると、その場で<b>スコア半分・徳 30 からやり直し</b></li>
+      <li>終わったら「🎬 この試合のリプレイを見る」でふり返れる（「👤」で見る人を切りかえ）。フレンド戦・共闘・レート戦の試合は、ランキングの「🎬 みんなの試合」に公開される（新しい 30 試合。部屋のホストが「公開する」を外せば公開しない）。共闘ランキングの上位 10 チームはリプレイを ▶ で見られる</li>
+      <li>部屋をつくった人（ホスト）の端末が試合を進めます。ホストは試合中にアプリを切りかえないでね</li>
+      <li>合言葉を入れて <b>👀 観戦</b>もできる（「次の人」で見る人を切りかえ・1 人称／3 人称）</li>
+    </ul>
+    <h3>🏆 ランキングとごほうび</h3>
+    <ul>
+      <li>今日・今週・歴代・今日のダイヤ・見極め線・共闘・対戦レートのランキング。100 位より下でも「あなたのまわり」が見られる</li>
+      <li>上位 10 位は<b>リプレイ</b>が見られる（1 人称／3 人称・いいね）</li>
+      <li>毎週、<b>今週のランキング上位 10 人</b>に名前ガチャチケットのお礼。1 位は 1 週間 👑</li>
+    </ul>
+    <h3>📣 シェア</h3>
+    <ul>
+      <li>結果は 1 駅 1 マスの絵文字でシェアできる（🟩 座れた・🟨 立ちっぱなし・🏆 ボス駅クリア・💀 失敗・🟥 倒れた）</li>
+      <li>見せ場があると「自慢しよう」と出る。📸 見せ場の写真も保存できる</li>
+      <li>𝕏 でシェアすると、1 日 1 回、名前ガチャが 1 回ふえる</li>
+    </ul>
+    <h3>操作</h3>
+    <div class="keys">
+      <kbd>WASD</kbd><span>移動（スマホは左下をドラッグ）</span>
+      <kbd>マウス</kbd><span>見回す（スマホは右側をドラッグ）</span>
+      <kbd>E / 左クリック</kbd><span>アクション（座る・譲る・拾う・渡す など）</span>
+      <kbd>F / 右クリック</kbd><span>パンチ</span>
+      <kbd>Space</kbd><span>踏ん張る（揺れ対策）・ガード</span>
+      <kbd>Q</kbd><span>狸寝入り（座っている時）</span>
+      <kbd>R</kbd><span>振り向く（真後ろを向く）</span>
+      <kbd>1〜7</kbd><span>スキル</span>
+      <kbd>8 / 9 / 0</kbd><span>しぐさ（掲示板・時計・荷物をまとめる）：環状線・対戦のとき</span>
+      <kbd>Esc / P</kbd><span>一時停止（全画面のままなら P）</span>
+    </div>
+    <p class="small">📱 スマホは、人や空いた席を<b>軽くタップ</b>するとそっちを向きます。一時停止（Ⅱ）の「🎛 感度・ボタン調整」で<b>視点の感度</b>・ボタンの位置と大きさを変えられます。</p>
+    <p class="small">👆 <b>タップで移動</b>（スマホ・どの操作方法でも。「🎛 感度・ボタン調整」で切りかえ）：<b>👉 画面をタップ</b>：タップした床（黄色い輪）まで自動で歩く。人をタップするとその人の正面まで。座る・注意するはアクション（スティックのトントン・どこでも 2 回タップでも）／<b>🕹 スティック</b>：歩く（タップで歩いているあいだは、行き先へ向かいながらスティックの向きに寄り道できる）／<b>👀 画面をなぞる</b>：視点を回す（自動の歩きも止まる）／<b>✋ スティックをトントン</b>：アクション</p>
+    <p class="small">🎬 遊び終わったら、結果画面で<b>自分のリプレイ</b>が見られます（前回の分はランキングの画面からも）。「👤」で見る人を切りかえたり、「🎥 3人称」で外から見たりできます。</p>
+    <p class="small">スコア ＝ 集めた徳 ＋ 駅ごとのボーナス ＋ 完走ボーナス − カルマ</p>
+    <p class="small">作者：ROBIT（<a class="follow-x" href="https://x.com/intent/follow?screen_name=ROBITdesuyo" target="_blank" rel="noopener" style="color:var(--accent)">𝕏 @ROBITdesuyo</a>）　アップデート情報も X で<br>作者のほかのゲーム：<a class="dg-link" data-from="遊び方" href="https://robit-devworks.github.io/destroy-go-play/?ref=suwaritai" target="_blank" rel="noopener" style="color:var(--accent)">🎮 デストロイ碁（石を壊す囲碁バトル）</a>　<a class="oi-link" data-from="遊び方" href="https://robit-devworks.github.io/oikoshitai/?ref=suwaritai" target="_blank" rel="noopener" style="color:var(--accent)">🌙 オイコシタイ（夜道の気まずさゲーム）</a></p>
+    <p class="small">ランキングには「乗客名」とスコアだけを記録します（ログインは不要。端末ごとに自動で番号がつきます）。遊ばれた回数を GoatCounter で数えています（Cookie なし・個人は分かりません）。</p>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<div id="rank" class="screen hidden">
+  <div class="card">
+    <h2>ランキング</h2>
+    <button id="rankPick" class="hidden" aria-haspopup="listbox"></button>
+    <div id="rankModes" role="listbox" aria-label="どのランキング"></div>
+    <div class="tabs" id="rankSub"></div>
+    <button class="btn sub2" id="bMyRp2" style="margin:2px 0 6px;padding:6px">🎬 前回の自分のリプレイ</button>
+    <div id="rankNote" class="small"></div>
+    <div id="rankList"></div>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<div id="ach" class="screen hidden">
+  <div class="card">
+    <h2>実績 <span id="achCount" class="pill"></span></h2>
+    <div class="achs" id="achList"></div>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<div id="news" class="screen hidden">
+  <div class="card">
+    <h2>📰 お知らせ</h2>
+    <div id="newsList"></div>
+    <p class="small" style="color:var(--sub);margin:8px 0 4px">不具合・要望は <b>#スワリタイ</b> でつぶやいてね</p>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<div id="videos" class="screen hidden">
+  <div class="card">
+    <h2>🎬 動画で見る</h2>
+    <a class="btn main vid1" target="_blank" rel="noopener" style="text-decoration:none">🎬 どんなゲーム？（1 分）</a>
+    <p class="small" style="color:var(--sub);margin:2px 0 8px">まずはサクッと、雰囲気を知りたい人に</p>
+    <a class="btn vid3" target="_blank" rel="noopener" style="text-decoration:none">📖 くわしい遊び方（3 分）</a>
+    <p class="small" style="color:var(--sub);margin:2px 0 8px">悪者・スキル・やりこみまで、ぜんぶ知りたい人に</p>
+    <a class="btn vidP" target="_blank" rel="noopener" style="text-decoration:none">🎮 開発者のプレイ動画（開発2日目の版）</a>
+    <p class="small vidP" style="color:var(--sub);margin:2px 0 8px">作った本人が、開発2日目のスワリタイを遊んでみた</p>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<!-- 作者の別のゲーム（2026-11-24・本人：路線・感度練習と動画で見るのとなりにまとめる） -->
+<div id="others" class="screen hidden">
+  <div class="card">
+    <h2>🎮 作者の別のゲーム</h2>
+    <a class="btn main oi-link" data-from="別のゲーム" href="https://robit-devworks.github.io/oikoshitai/?ref=suwaritai" target="_blank" rel="noopener" style="text-decoration:none">🌙 オイコシタイ！</a>
+    <p class="small" style="color:var(--sub);margin:2px 0 8px">夜道で前を歩く人を、怖がらせずに追いこすバカゲー</p>
+    <a class="btn dg-link" data-from="別のゲーム" href="https://robit-devworks.github.io/destroy-go-play/?ref=suwaritai" target="_blank" rel="noopener" style="text-decoration:none">⚫ デストロイ碁</a>
+    <p class="small" style="color:var(--sub);margin:2px 0 8px">爽快囲碁バトル！</p>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<div id="layEdit" class="hidden"><div class="leBar"><b id="leTitle">🎛 感度・ボタン調整</b><button id="leXTop" class="leXTop" aria-label="とじる">✕</button><button id="leMin" class="leMin">▾ 小さく</button><div class="leTabs"><button id="leTabB" class="on">🖐 ボタンの位置・大きさ</button><button id="leTabS">👀 感度・操作</button></div><div id="lePaneB" class="lePane"><label class="leS leJoy"><span>🕹 移動スティック</span><select id="leJoy"><option value="">自由（さわった所に出る）</option><option value="l">固定・左下</option><option value="R">固定・右下（ボタンは左）</option><option value="O">片手モード（タップで移動・スティックは左下）</option></select></label><div class="leHint">👇 下の丸を<b>指で引っぱる</b>と位置が変わります。丸を<b>タップして選ぶ</b>と、その大きさを下のつまみで変えられます</div><label class="leS"><span>選んだもの：<span id="leSel" style="color:#ff8a8a;font-weight:800"></span> の大きさ</span><input type="range" id="leB" min="0.6" max="1.6" step="0.05"> <em id="leBv"></em></label></div><div id="lePaneS" class="lePane hidden"><label class="leS"><span>👀 視点の感度</span><input type="range" id="leSens" min="0.5" max="5" step="0.1"> <em id="leSensV"></em></label><label class="leS leChk"><input type="checkbox" id="leTurnOn"> <span>🔄 振り向くボタンを出す（はじめは片手モードのときだけ）</span></label><label class="leS leChk"><input type="checkbox" id="leTap"> <span>👆 タップで移動（床をタップすると黄色い輪のところまで、人をタップするとその人の正面まで歩く／スティックをトントンでアクション）</span></label><label class="leS leChk"><input type="checkbox" id="leDbl"> <span>✌ 画面のどこでも 2 回タップでアクション（1 回タップの歩き出しだけ少し遅れる）</span></label><label class="leS leChk"><input type="checkbox" id="leAccel"> <span>🚀 速くなぞるほど大きく回る（ゆっくりなぞると細かく狙える）</span></label><label class="leS" id="leAKrow"><span>🚀 加速の強さ（右ほど、速くなぞったときに大きく回る・ゆっくりはより細かく）</span><input type="range" id="leAK" min="0.3" max="3" step="0.1"> <em id="leAKV"></em></label><label class="leS"><span>🔄 振り向く速さ（左ほど速い）</span><input type="range" id="leTurn" min="0.2" max="1" step="0.05"> <em id="leTurnV"></em></label><label class="leS" id="leRrow">👆 視点だけの範囲（点線の輪） <input type="range" id="leR" min="0.2" max="2" step="0.05"> <em id="leRv"></em></label><details class="leNote" id="leNote"><summary>❓ タップで移動の使い方</summary><b>👉 画面をタップ</b>：タップした床（黄色い輪）まで自動で歩く。人をタップするとその人の正面まで。座る・注意するはアクション（スティックのトントン・どこでも 2 回タップでも）<br><b>🕹 スティック</b>：歩く（タップで歩いているあいだは、行き先へ向かいながらスティックの向きに寄り道できる）<br><b>👀 画面をなぞる</b>：視点を回す（自動の歩きも止まる）<br><b>✋ スティックをトントン</b>：アクション</details></div><button id="leSave">✓ 保存</button><button id="leReset">↺ 元にもどす</button><button id="leX">✕ やめる</button></div><div id="leBox"></div></div>
+<div id="updCard" class="hidden"><div class="card">
+  <h3>🎯 大型アップデート</h3>
+  <p class="uc1">落とし物拾いより、<b>降りる人を見極めて座る</b>ゲームに！</p>
+  <ul>
+    <li>🎯 降りそうな人の前で待ってから座れたら<b>「読み的中」</b>。続けて当てるほど +30 → +60 → +90…</li>
+    <li>👀 降りる合図（荷物・掲示板・時計）は<b>カードに出ません</b>。乗客のしぐさを見て読もう（👓 メガネのあいだは見える）</li>
+    <li>📝 ドアが閉まると<b>答え合わせ</b>。だれがどんな合図で降りたか分かる</li>
+    <li>👜 落とし物は減って脇役に。🔰 1〜2 駅目は慣らし（体力があまり減らない）</li>
+    <li class="howLoop">🚉 環状線に<b>ほかのプレイヤーが乱入</b>できるように</li>
+  </ul>
+  <button class="btn main" id="updGo">🚃 たちっぱ線で試す</button>
+  <button class="btn sub2" id="updNo">あとで</button>
+  <p class="small" style="color:var(--sub);margin:6px 0 0">ランキングは今日から新しい版（緑の「新」）。くわしくはタイトルの 📰 お知らせ</p>
+</div></div>
+<div id="oneHand" class="hidden"><div class="card">
+  <h3>🕹 片手で遊べるようになりました！</h3>
+  <p class="small" style="margin:4px 0 10px">移動スティックを親指の下に固定して、ボタンもすぐ上に。電車でつり革を持ちながらでも遊びやすい</p>
+  <div class="row"><button class="btn main" id="ohR">✋ 右手で遊ぶ</button><button class="btn main" id="ohL">🤚 左手で遊ぶ</button></div>
+  <button class="btn sub2" id="ohNo">あとで（両手のまま）</button>
+  <p class="small" style="color:var(--sub);margin:6px 0 0">一時停止の「🕹 移動スティック」でいつでも変えられます（縦画面のとき）</p>
+</div></div>
+<div id="tutask" class="screen hidden">
+  <div class="card">
+    <h2>🎓 はじめての乗車</h2>
+    <p>座る・譲る・踏ん張る・悪者をつかまえる。<br>1 分くらいの練習で、基本を覚えよう</p>
+    <button class="btn main" id="tutYes">🎓 チュートリアルをやる</button>
+    <button class="btn sub2" id="tutNo">スキップして出発する</button>
+    <p class="small" style="color:var(--sub)">あとから「📖 遊び方」でいつでもできます</p>
+  </div>
+</div>
+
+<div id="namegacha" class="screen hidden">
+  <div class="card">
+    <h2>🎲 名前ガチャ</h2>
+    <p class="small" style="color:var(--sub);margin:0">ランキングに出る名前です</p>
+    <div id="ngName" style="font-size:24px;margin:10px 0 4px;text-align:center"></div>
+    <button class="btn main" id="ngRoll">🎲 名前を引き直す</button>
+    <p class="small" id="ngNote" style="color:var(--sub);margin:2px 0 6px"></p>
+    <div id="ngKeep"></div>
+    <p class="small" style="color:var(--sub);margin:8px 0 4px">🐾 動物の名前：およそ 33 回に 1 回<br>✨ 金色の名前：およそ 25 回に 1 回<br>🌈 虹色の名前：およそ 2500 回に 1 回</p>
+    <button class="btn sub2" data-back>もどる</button>
+  </div>
+</div>
+
+<div id="stat" class="screen hidden">
+  <div class="card">
+    <h2>📊 ステータス <span class="pill" id="stLv">Lv.1</span></h2>
+    <div class="xpbar"><i id="stXp"></i></div>
+    <p class="small" id="stXpTxt" style="margin:2px 0"></p>
+    <div class="stwrap"><canvas id="stHex" width="400" height="370"></canvas><div id="stList"></div></div>
+    <p class="small" id="stDesc" style="margin:4px 0 0;min-height:1.4em"></p>
+    <p class="small" id="stFree" style="margin:2px 0;color:var(--toku)"></p>
+    <h3 style="margin:10px 0 2px;font-size:15px">🎒 スキルのセット</h3>
+    <p class="small" style="margin:0 0 4px;color:var(--sub)">遊ぶときに使うスキルを <b>7 つまで</b>選べます（押すとつけはずし）</p>
+    <div id="loadList"></div><p class="small" style="margin:2px 0 3px;color:var(--sub)">並び順（スキルのバーの左から・◀ ▶ で入れかえ）</p><div id="loadOrder"></div>
+    <div class="row"><button class="btn sub2" id="stReset">↺ 振り直し</button><button class="btn sub2" data-back>もどる</button></div>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="card">
+    <h2>一時停止</h2>
+    <button class="btn main" id="bResume">つづける</button>
+    <button class="btn sub2 hidden" id="bRookieOff">🚃 もう慣れた！本番にする（最初から）</button>
+    <button class="btn fs-btn" id="bFs2">⛶ 全画面</button>
+    <button class="btn hidden" id="bPort2">📱 縦画面にもどす</button>
+    <label class="sensrow touchonly">🕹 移動スティック <select id="joyMode"><option value="">自由（さわった所に出る）</option><option value="l">固定・左下</option><option value="R">固定・右下（ボタンは左）</option><option value="O">片手モード（タップで移動・スティックは左下）</option></select></label>
+    <label class="sensrow hidden" id="ohRow">👆 視点だけの範囲 <input type="range" id="ohR" min="0.2" max="2" step="0.05" value="0.6"> <b id="ohV">60%</b><span id="ohPrev" title="輪の大きさの見本"><i></i></span></label>
+    <button class="btn touchonly" id="bLay">🎛 感度・ボタン調整</button>
+    <label class="sensrow pconly">🔄 振り向く（R）<input type="range" id="turnR" min="0.2" max="1" step="0.05" value="0.45"> <b id="turnV">0.45秒</b></label>
+    <label class="sensrow pconly">👀 視点の感度 <input type="range" id="sensR" min="0.5" max="5" step="0.1" value="1"> <b id="sensV">1.0倍</b></label>
+    <button class="btn" id="bHow2">📖 遊び方</button>
+    <button class="btn" id="bQuit">タイトルへ（途中でやめる）</button>
+    <p class="small">PCは画面をクリックするとマウスで見回せます。全画面のままメニューを開くには <b>P</b> キー（Chrome・Edge は Esc でも OK。全画面をやめるときは Esc を長押し）。</p>
+    <p class="small fbx" data-from="一時停止">🐛 不具合・要望・よかったところは <a class="fb-x" href="https://twitter.com/intent/tweet?text=%23%E3%82%B9%E3%83%AF%E3%83%AA%E3%82%BF%E3%82%A4%20" target="_blank" rel="noopener">#スワリタイ でつぶやいてね</a>！ 作者が見て直します</p>
+  </div>
+</div>
+
+<!-- オンライン対戦（β） -->
+<div id="online" class="screen hidden">
+  <div class="card">
+    <h2>🌐 オンライン対戦 <span class="pill">β・フレンド戦</span></h2>
+    <p class="small">🎲 ランダムマッチ：待合室のだれかと対戦。🏅 レート戦：レートの近い人と対戦して、対戦レートが上下する。<br>合言葉の部屋（友だちと）は 2〜4 人。7 駅の短い路線。<br>⚔ 対戦：いちばん徳を積んだ人の勝ち。具合が悪そうなライバルはパンチでトドメ。<br>🤝 共闘：みんなのスコアの合計で勝負。倒れた仲間は徳で復活できる。人数ごとのランキングあり。</p>
+    <div id="olMenu">
+      <div id="mmBox"><div class="row"><button class="btn main" id="mmAny">🎲 ランダムマッチ</button><button class="btn main" id="mmRate">🏅 レート戦 <span class="pill">β</span></button></div><button class="btn sub2 hidden" id="mmCancel">さがすのをやめる</button><p class="small" id="mmNote" style="margin:4px 0 10px"></p></div>
+      <p class="small" style="margin:0 0 4px;color:var(--sub)">👫 友だちと遊ぶ（合言葉の部屋）</p>
+      <div class="namebox">乗客名 <b id="olNameShow"></b><input id="olName" type="hidden"></div>
+      <button class="btn main" id="olCreate">🚪 部屋をつくる</button>
+      <div class="row"><input id="olCode" class="olcodein" inputmode="numeric" maxlength="4" placeholder="合言葉（4けた）" autocomplete="off"><button class="btn" id="olJoin">入る</button></div>
+      <button class="btn sub2" id="olWatch">👀 合言葉の部屋を観戦する</button>
+    </div>
+    <div id="olSetup" class="hidden">
+      <p class="small" style="margin:0 0 6px">🚪 先に部屋のルールを決めよう</p>
+      <p class="olsh">あそびかた</p>
+      <div class="row olpick"><button class="btn sub2" data-olsm="vs">⚔ 対戦</button><button class="btn sub2" data-olsm="coop">🤝 共闘</button></div>
+      <p class="small olsn" id="olSmNote"></p>
+      <p class="olsh">入れる人</p>
+      <div class="row olpick"><button class="btn sub2" data-olso="0">🔒 友だちだけ</button><button class="btn sub2" data-olso="1">🌐 だれでも</button></div>
+      <p class="small olsn" id="olSoNote"></p>
+      <label class="small" style="display:block;margin:4px 0 8px"><input type="checkbox" id="olSetPub" checked> 🎬 試合を「みんなの試合」に公開する（ランキングの画面でリプレイを見られる）</label>
+      <button class="btn main" id="olSetGo">🚪 このルールで部屋をつくる</button>
+      <button class="btn sub2" id="olSetBack">やめる</button>
+    </div>
+    <div id="olRoom" class="hidden">
+      <div class="olcode">合言葉 <b id="olCodeShow">----</b> <button class="btn sub2" id="olCopy" style="width:auto;display:inline-block;margin:0 0 0 6px;padding:4px 10px">コピー</button></div>
+      <div id="olMembers"></div>
+      <p class="olrule" id="olRule"></p>
+      <p class="small" id="olModeNote" style="margin:0 0 4px;color:var(--sub)"></p>
+      <label class="small olcpu hidden"><input type="checkbox" id="olCpu"> 空いた席は CPU で埋める</label>
+      <button class="btn main" id="olStart">🚃 スタート</button>
+      <p class="small" id="olWait"></p>
+    </div>
+    <p class="small" id="olNote" style="color:var(--toku)"></p>
+    <button class="btn sub2" id="olBack">もどる</button>
+  </div>
+</div>
+<div id="mpOut" class="hidden">
+  <div class="card">
+    <h2 id="mpOutT">脱落…</h2>
+    <p class="small" id="mpOutS"></p>
+    <button class="btn main" id="mpGhost">👻 ニセ乗客になって邪魔する</button>
+    <p class="small">座っている人に照準を合わせてアクション → ウソの「降りるサイン」を出させる。だまされた人の数が「いたずら」になる</p>
+    <button class="btn" id="mpWatch">👀 見ているだけ</button>
+    <button class="btn sub2 hidden" id="mpToRes">結果へ</button>
+    <button class="btn sub2" id="mpQuit">部屋を出る</button>
+  </div>
+</div>
+<div id="mpres" class="screen hidden">
+  <div class="card">
+    <h2 id="mpResT">🏁 オンライン対戦の結果</h2>
+    <div id="mpResList"></div>
+    <p class="small" id="mpResNote"></p>
+    <button class="btn svAsk hidden" id="svAsk2">📝 アンケートに答えて 🎫 名前ガチャチケット 3 枚！<small>いいところ・いやなところ・こうなったらいいな</small></button>
+    <div id="mpNudge" class="hidden"></div>
+    <p class="small"><a class="follow-x" href="https://x.com/intent/follow?screen_name=ROBITdesuyo" target="_blank" rel="noopener" style="color:var(--accent)">🔔 作者（𝕏 @ROBITdesuyo）をフォローして、アップデート情報を受け取る</a></p>
+    <button class="btn sub2 hidden" id="mpKc" style="border-color:#ff7a7a;color:#ffd0d0"></button>
+    <button class="btn sub2 hidden" id="mpMyRp">🎬 この試合のリプレイを見る</button>
+    <button class="btn main" id="mpAgain">もう一回（同じ部屋で）</button>
+    <button class="btn sub2" id="mpLeave">部屋を出る</button>
+  </div>
+</div>
+<!-- 「スマホを横にしてね」 -->
+<div id="rotate" class="hidden">
+  <div class="rot-phone">📱</div>
+  <p class="rot-t">スマホを横にしてね</p>
+  <p class="small" id="rotSub">画面の向きのロックがオンなら、オフにしてください</p>
+  <button class="btn sub2" id="rotClose" style="width:auto;padding:8px 18px">了解した</button>
+</div>
+<!-- iPhone など全画面のボタンが使えない端末向けの案内 -->
+<div id="a2hs" class="hidden">
+  <div class="card">
+    <h2>全画面で遊ぶには</h2>
+    <ol id="a2hsSteps"></ol>
+    <p class="small">アイコンから開くと、ブラウザのバーが消えて画面いっぱいで遊べます。</p>
+    <button class="btn hidden" id="a2hsCopy">🔗 URL をコピー</button>
+    <button class="btn main" id="a2hsClose">わかった</button>
+  </div>
+</div>
+
+<div id="result" class="screen hidden">
+  <div class="card">
+    <button id="rLv" class="rlv"></button>
+    <div class="rL">
+    <p class="res-cause" id="rCause"></p>
+    <p class="res-text" id="rText"></p>
+    <div class="score" id="rScore">0</div>
+    <div class="rtitle" id="rTitle"></div>
+    <div class="row hidden" id="rkRow" style="margin:8px 0 2px"><button class="btn sub2" id="bRookieTry">🔰 見習い乗車で練習する（体力がへりにくい）</button></div>
+    <div class="newach" id="rAch"></div>
+    <p class="small" id="rRank"></p>
+    <div id="rNudge" class="hidden"></div>
+    <button class="btn svAsk hidden" id="svAsk">📝 アンケートに答えて 🎫 名前ガチャチケット 3 枚！<small>いいところ・いやなところ・こうなったらいいな</small></button>
+    <div id="ePoll" class="hidden"><b>🗳 観察力で、カードに降りる合図が出るようになりました。どう？</b><small>（🎒 荷物・🪧 掲示板・⌚ 時計。観察力 2・4・6 で増える）</small><div><button class="btn" data-ep="good">👍 いい</button><button class="btn" data-ep="bad">👎 出ないほうが好き</button><button class="btn" data-ep="any">🤷 どっちでも</button></div></div>
+    <div id="qPoll" class="hidden"><b>🗳 スワリタイ、どうだった？</b><small>いちばん近いものを 1 つ（作者が直す参考にします）</small><div><button class="btn" data-qp="hard">😵 むずかしい</button><button class="btn" data-qp="lost">🤔 遊び方が分からない</button><button class="btn" data-qp="ctrl">🕹 操作しにくい</button><button class="btn" data-qp="bored">😴 あきた</button><button class="btn" data-qp="slow">🐢 重い・カクカク</button><button class="btn" data-qp="fun">😆 おもしろい</button></div></div>
+    <div id="dPoll" class="hidden"><b>🗳 アンケート：これからのたちっぱ線は？</b><small>新ダイヤ（見極めて座る）と旧ダイヤ（落とし物いっぱい）</small><div><button class="btn" data-dp="new">🆕 新がいい</button><button class="btn" data-dp="old">🕰 旧がいい</button><button class="btn" data-dp="both">🙌 両方残して</button></div></div>
+    <div id="rMiniBox" class="hidden" style="margin-top:10px"><div id="rMini"></div><button class="btn sub2" id="bRankR" style="margin-top:6px">🏆 みんなのランキングを見る</button></div>
+    </div>
+    <div class="rR">
+    <div class="brk" id="rBrk"></div>
+    <div class="stats" id="rStats"></div>
+    <div class="row"><button class="btn hidden" id="bShare">📣 シェアする</button><a class="btn hidden" id="bShareX" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener" style="text-decoration:none">𝕏 でシェア</a><button class="btn hidden" id="bShareImg">🖼 画像</button><a class="btn" id="bPlayVid" href="https://youtu.be/HlIpZ3c2qOo" target="_blank" rel="noopener" style="text-decoration:none">🎬 作者の実況</a></div>
+    <p class="small fbx" data-from="結果">🐛 不具合・要望・よかったところは <a class="fb-x" href="https://twitter.com/intent/tweet?text=%23%E3%82%B9%E3%83%AF%E3%83%AA%E3%82%BF%E3%82%A4%20" target="_blank" rel="noopener">#スワリタイ でつぶやいてね</a>！ 作者が見て直します</p>
+    <p class="other-game">🎮 作者の別ゲーム：<a class="dg-link" data-from="結果" href="https://robit-devworks.github.io/destroy-go-play/?ref=suwaritai" target="_blank" rel="noopener">デストロイ碁 ›</a>　<a class="oi-link" data-from="結果" href="https://robit-devworks.github.io/oikoshitai/?ref=suwaritai" target="_blank" rel="noopener">🌙 オイコシタイ ›</a></p>
+    <button class="btn sub2 hidden" id="bMyRp">🎬 今の自分のリプレイを見る</button>
+    <div class="row"><button class="btn main" id="bRetry">もう一回乗る</button></div>
+    <button class="btn sub2" id="bToTitle">タイトルへ</button>
+    </div>
+  </div>
+</div>
+
+<!-- アクセス解析（GoatCounter・デストロイ碁と同じ）。Cookie を使わず、個人は分からない（開かれた回数・どこから来たか・端末の種類だけ）。
+     公開しているサイトでだけ数える。開発者とテスト用の端末は数えない -->
+<script>
+  (function () {
+    if (location.hostname !== 'robit-devworks.github.io') return;
+    if (window.SW_BETA) return; // テスト版は数えない
+    try {
+      if (localStorage.getItem('destroy-go-dev') === '1' || localStorage.getItem('destroy-go-tester') === '1' || /[?&]tester=1\b/.test(location.search)) { localStorage.setItem('skipgc', 't'); return; }
+    } catch (e) { /* 保存できない環境でも数える */ }
+    var s = document.createElement('script');
+    s.async = true; s.src = 'https://gc.zgo.at/count.js'; s.setAttribute('data-goatcounter', 'https://suwaritai.goatcounter.com/count');
+    document.head.appendChild(s);
+  })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+if (!window.THREE) document.write('<script src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');
+</script>
+<script>window.SW_VER="20261201125405"</script><script src="logic.js?v=20261201125405"></script>
+<script src="game.js?v=20261201125405"></script>
+</body>
+</html>
