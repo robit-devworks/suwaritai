@@ -1514,12 +1514,8 @@
         g.view = { k: v.k, t: 16, side: g.r.chance(0.5) ? 1 : -1 };
         const pl = g.player, sd = g.view.side, rz = -Math.sin(pl.yaw) * sd, fz = -Math.cos(pl.yaw) * sd; // 自分から見て、どの窓か
         const where = seat ? (seat.side === sd ? 'うしろの窓' : '向かいの窓') : rz > 0.4 ? '右の窓' : rz < -0.4 ? '左の窓' : fz > 0 ? '前の窓' : 'うしろの窓';
-        toast(g, v.icon + ' ' + where + 'の外に何か見える…', 'info');
+        toast(g, v.icon + ' ' + where + 'の外に何か見える…（🪟 眺める）', 'info');
       }
-    }
-    if (g.view && !g.view.seen) { // 🪟 ボタンはなし（2026-12-02・本人）：景色の出ている窓のほうを 1.5 秒見たら「見た」
-      const pl = g.player;
-      if (-Math.cos(pl.yaw) * g.view.side > 0.55 && pl.pitch > -0.6) { g.view.lookT = (g.view.lookT || 0) + dt; if (g.view.lookT >= 1.5) seeView(g); }
     }
     if (!seat) { g.seatEvT = Math.max(g.seatEvT || 0, 10); return; }
     // ② 前に立った人：ときどき重そうな荷物を持っている
@@ -1833,6 +1829,7 @@
     pl.moving = moving;
 
     if (seatOn(g)) seatLife(g, dt); // 🪑 座っているあいだのこと
+    if (input.gaze && g.view && !g.view.seen && seatOn(g)) seeView(g); // 🪟 「眺める」ボタン（2026-12-02・本人：向いただけで見た判定になると、見た実感がなかった）
     // 体力
     if (pl.seat >= 0) {
       const regen = g.mikiwame ? MK_REGEN : (g.classic ? 1.3 : C.SIT_REGEN) * (pl.fakeSleep ? 1.35 : 1) * (1 + 0.03 * ST(g, 'hp')); // 見極め線は座ると一気に回復
