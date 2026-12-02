@@ -384,6 +384,59 @@
     evening: { bg: '#f0a06a', fog: '#f2b48a', tint: '#ffc39a', ground: '#6e5a48', pole: '#8a6a5a', hemi: '#fff0e0' },
     night: { bg: '#10142b', fog: '#161b36', tint: '#ffffff', ground: '#1e231e', pole: '#3a3a48', hemi: '#e8ecff', night: true },
   };
+  // 🪟 窓の外の景色（VIEWS）を、ほんとうに窓の外に出す（2026-12-02・本人：景色が描かれていなかった）。出ているあいだ、遠くのビルの絵をその景色の絵に入れかえる
+  const VIEW_DRAW = {
+    fuji(c, w, h) {
+      let gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#7fbfee'); gr.addColorStop(1, '#d8eefa'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (const [cx, sc] of [[w * 0.3, 1], [w * 0.8, 0.8]]) {
+        c.fillStyle = '#5b78a8'; c.beginPath(); c.moveTo(cx - 260 * sc, h - 40); c.lineTo(cx - 34 * sc, h - 205 * sc); c.lineTo(cx + 34 * sc, h - 205 * sc); c.lineTo(cx + 260 * sc, h - 40); c.fill();
+        c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(cx - 34 * sc, h - 205 * sc); c.lineTo(cx + 34 * sc, h - 205 * sc); c.lineTo(cx + 78 * sc, h - 150 * sc);
+        for (let i = 0; i <= 6; i++) c.lineTo(cx + 78 * sc - i * 26 * sc, h - 150 * sc + (i % 2 ? 14 : 0) * sc); c.lineTo(cx - 78 * sc, h - 150 * sc); c.fill();
+      }
+      c.fillStyle = '#6f8a5a'; c.fillRect(0, h - 44, w, 44); c.fillStyle = '#5c7549'; for (let x = 0; x < w; x += 22) c.fillRect(x, h - 44 + (x % 3) * 4, 14, 6);
+    },
+    sea(c, w, h) {
+      let gr = c.createLinearGradient(0, 0, 0, h * 0.5); gr.addColorStop(0, '#6fb6ec'); gr.addColorStop(1, '#cfe9f8'); c.fillStyle = gr; c.fillRect(0, 0, w, h * 0.5);
+      gr = c.createLinearGradient(0, h * 0.5, 0, h); gr.addColorStop(0, '#2f7fc0'); gr.addColorStop(1, '#1b5d99'); c.fillStyle = gr; c.fillRect(0, h * 0.5, w, h * 0.5);
+      c.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 160; i++) { const y = h * 0.52 + Math.random() * h * 0.4; c.fillRect(Math.random() * w, y, 6 + Math.random() * 18, 2); }
+      c.fillStyle = '#f4f2ea'; for (let i = 0; i < 6; i++) { const x = Math.random() * w; c.beginPath(); c.ellipse(x, h * 0.18 + Math.random() * 30, 40, 12, 0, 0, TAU); c.fill(); }
+      c.fillStyle = '#e8d7a8'; c.fillRect(0, h - 18, w, 18);
+    },
+    sunset(c, w, h) {
+      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a4a8a'); gr.addColorStop(0.45, '#f08a5a'); gr.addColorStop(0.8, '#ffd27a'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (const x of [w * 0.25, w * 0.75]) { c.fillStyle = '#fff1c0'; c.beginPath(); c.arc(x, h * 0.62, 30, 0, TAU); c.fill(); }
+      let x = 0; c.fillStyle = '#3a2a3a'; while (x < w) { const bw = 30 + Math.random() * 60, bh = 30 + Math.random() * 90; c.fillRect(x, h - bh, bw, bh); x += bw + Math.random() * 8; }
+    },
+    sakura(c, w, h) {
+      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fd0f2'); gr.addColorStop(1, '#e6f3fb'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#7d8b6a'; c.fillRect(0, h - 26, w, 26);
+      for (let x = 20; x < w; x += 70) { c.fillStyle = '#6b4a3a'; c.fillRect(x + 28, h - 90, 10, 66); for (let i = 0; i < 9; i++) { c.fillStyle = i % 2 ? '#f6b8cf' : '#fbd3e1'; c.beginPath(); c.arc(x + 33 + (Math.random() - 0.5) * 60, h - 110 + (Math.random() - 0.5) * 40, 22 + Math.random() * 10, 0, TAU); c.fill(); } }
+      c.fillStyle = '#f9c6d8'; for (let i = 0; i < 80; i++) c.fillRect(Math.random() * w, Math.random() * h * 0.8, 4, 3);
+    },
+    rainbow(c, w, h) {
+      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#86c4ef'); gr.addColorStop(1, '#dff0fa'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      const cols = ['#e74c3c', '#f39c12', '#f1c40f', '#2ecc71', '#3498db', '#5b4bc4', '#9b59b6'];
+      for (const cx of [w * 0.3, w * 0.8]) cols.forEach((col, i) => { c.strokeStyle = col; c.globalAlpha = 0.75; c.lineWidth = 9; c.beginPath(); c.arc(cx, h + 20, 210 - i * 9, Math.PI, TAU); c.stroke(); });
+      c.globalAlpha = 1; let x = 0; c.fillStyle = '#9aa4b1'; while (x < w) { const bw = 30 + Math.random() * 60, bh = 20 + Math.random() * 60; c.fillRect(x, h - bh, bw, bh); x += bw + Math.random() * 10; }
+    },
+    hanabi(c, w, h) {
+      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1030'); gr.addColorStop(1, '#232a55'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 7; k++) { const cx = 60 + Math.random() * (w - 120), cy = 40 + Math.random() * 90, col = ['#ff5a7a', '#ffd447', '#7fd1ff', '#8aff8a', '#ff9a3d'][k % 5], r = 30 + Math.random() * 25;
+        c.strokeStyle = col; c.lineWidth = 2; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; c.beginPath(); c.moveTo(cx + Math.cos(a) * r * 0.3, cy + Math.sin(a) * r * 0.3); c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); c.stroke(); } }
+      let x = 0; c.fillStyle = '#141826'; while (x < w) { const bw = 30 + Math.random() * 60, bh = 20 + Math.random() * 70; c.fillRect(x, h - bh, bw, bh); x += bw + Math.random() * 10; }
+    },
+  };
+  const viewTex = {};
+  function viewMap(k) { if (!VIEW_DRAW[k]) return null; if (!viewTex[k]) { const t = canvasTex(1024, 256, VIEW_DRAW[k]); t.wrapS = T3.RepeatWrapping; t.repeat.set(3, 1); viewTex[k] = t; } return viewTex[k]; }
+  let viewShowK = null, viewShowT = 0; // 見たあとも少しのあいだ出しておく
+  function viewTick(g, dt) {
+    if (viewShowT > 0) viewShowT -= dt;
+    const k = (g && g.view && g.view.k) || (viewShowT > 0 ? viewShowK : null);
+    for (const L of outsideLayers) {
+      const want = k ? viewMap(k) : (L.nightMap && todKey === 'night' ? L.nightMap : L.dayMap);
+      if (want && L.far.material.map !== want) { want.offset.x = L.far.material.map.offset.x; L.far.material.map = want; L.far.material.needsUpdate = true; L.far.material.color.set(k ? '#ffffff' : TODS[todKey || 'day'].tint); }
+    }
+  }
   let todKey = '';
   let todForce = null; // イベントステージで時間帯を決めるとき
   function todNow() {
@@ -1328,6 +1381,10 @@
     for (const L of outsideLayers) {
       const sgn = L.s > 0 ? -1 : 1;
       L.far.material.map.offset.x = sgn * trainPos * 0.0016;
+    }
+    viewTick(g, dt);
+    for (const L of outsideLayers) {
+      const sgn = L.s > 0 ? -1 : 1;
       L.near.material.map.offset.x = sgn * trainPos * 0.075;
     }
     // 🚉 乱入を待つあいだ：ふだんは電車がいない。ホストの電車が来るまでの残り秒数（MP.joinEta＝ドアが開く時刻）が分かれば、
@@ -2301,6 +2358,7 @@
         }
         case 'seatFree': { const s = g.seats[e.id]; if (s && Math.hypot(s.x - g.player.x, s.fz - g.player.z) < 3.5) sfx('free'); break; }
         case 'view': { // 🪟 窓の外の景色（座っているとき）
+          viewShowK = e.k; viewShowT = 6;
           const v = $('viewFx'); v.querySelector('b').textContent = e.icon; v.querySelector('span').textContent = e.text; v.classList.add('on'); clearTimeout(v._t); v._t = setTimeout(() => v.classList.remove('on'), 2600);
           profile.views = profile.views || {}; const nw = !profile.views[e.k]; profile.views[e.k] = 1; saveProfile();
           addToast('🪟 ' + e.text + '（精神+12）' + (nw ? '　📷 景色 ' + Object.keys(profile.views).length + ' / ' + SW.VIEWS.length + ' 種類' : ''), 'good'); track('景色を見た：' + e.k); break;
@@ -3370,7 +3428,7 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
-    { d: '2026-12-02', t: '❄ 冬のアップデート：ストーリー・年末イベント・座ってできること', items: [ // 公開する日に d を合わせる
+    { d: '2026-12-01', t: '❄ 冬のアップデート：ストーリー・年末イベント・座ってできること', items: [
       '🍻 年末イベント「忘年会の終電」（12/31 まで）。ホームの「📖 ストーリー」から',
       '📖 ストーリーモード：短いステージで ☆3 をめざす。☆1 でも次へ進める',
       '🪑 座っているあいだに：🦵 走って逃げる泥棒に足をかける・🎒 荷物を持ってあげる・😪 もたれかかる隣の人・💬 話しかけてくる人・🪟 窓の外の景色',
@@ -3378,11 +3436,8 @@
       '👀 じっと見てくる人・😤 イライラの人・🗣 愚痴る 2 人組が乗ってくるように',
       '🎯 落とし物を悪者に投げると一撃（落とし物はこわれる）。🥤 エナドリは飲むたびに値段が倍・30 秒休み',
       '🫸 人を押しのけても精神が減らなくなった。窓の外は遊ぶ時刻で朝・昼・夕方・夜に',
-    ] },
-    { d: '2026-12-01', t: 'はじめのうちは体力が減りにくくなった', items: [
-      '🔰 遊びはじめ（10 回目まで）は、最初の数駅の体力の減りがゆるやか。カルマもたまりにくい',
-      '🐒 動物を追い払いやすくした（つり革にぶら下がるサルにも照準が合う）',
-      '🚶 立っている人にぶつかりにくくした',
+      '💪 能力値は全部 10（合計 60）まで。たちっぱ線・ストーリー・イベントでは全部効く（今日のダイヤ・見極め線・オンラインは 20 まで）',
+      '🔰 遊びはじめ（10 回目まで）は体力が減りにくい・🐒 サルにも照準が合う・🚶 立っている人にぶつかりにくく',
     ] },
     { d: '2026-11-24', t: '作者の新作「オイコシタイ！」も遊べます', items: [
       '🌙 夜道で前を歩く人を、怖がらせずに追いこすバカゲー。結果画面の下と遊び方の「作者の別ゲーム」から遊びに行けます',
