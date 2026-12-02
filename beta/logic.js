@@ -1450,10 +1450,10 @@
   const VIEWS = [
     { k: 'fuji', icon: '🗻', name: '富士山', text: '富士山がくっきり見える…' },
     { k: 'sea', icon: '🌊', name: '海', text: 'キラキラした海が広がっている' },
-    { k: 'sunset', icon: '🌇', name: '夕焼け', text: '街が夕焼けで真っ赤に染まっている' },
+    { k: 'sunset', icon: '🌇', name: '夕焼け', text: '街が夕焼けで真っ赤に染まっている', day: true },
     { k: 'sakura', icon: '🌸', name: '桜並木', text: '線路ぞいの桜が満開だ' },
-    { k: 'rainbow', icon: '🌈', name: '虹', text: '空に大きな虹がかかっている' },
-    { k: 'hanabi', icon: '🎆', name: '花火', text: '遠くで花火が上がった！', rare: true },
+    { k: 'rainbow', icon: '🌈', name: '虹', text: '空に大きな虹がかかっている', day: true },
+    { k: 'hanabi', icon: '🎆', name: '花火', text: '遠くで花火が上がった！', night: true }, // 夜だけ（g.night は game.js が窓の外の時間帯で決める）
   ];
   function seatOn(g) { return !g.multi && !g.mikiwame && !g.tutorial; }
   function mySeat(g) { const pl = g.player; return pl.seat >= 0 ? g.seats[pl.seat] : null; }
@@ -1493,7 +1493,7 @@
       g.viewT = (g.viewT == null ? g.r.range(8, 20) : g.viewT) - dt;
       if (g.viewT <= 0) {
         g.viewT = g.r.range(35, 60);
-        const pool = VIEWS.filter((v) => !v.rare || g.r.chance(0.25)), v = g.r.pick(pool);
+        const pool = VIEWS.filter((v) => (g.night ? !v.day : !v.night)), v = g.r.pick(pool);
         g.view = { k: v.k, t: 7 }; toast(g, v.icon + ' 窓の外に何か見える…', 'info');
       }
     }
