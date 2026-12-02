@@ -934,7 +934,6 @@
       if (dist2(pl.x, pl.z, d + 0.75, side * 1.1) < 0.55 && Math.abs(pl.z) > 0.8) return { act: 'sos', label: g.chikan && g.chikan.stage === 'active' ? '非常通報ボタン（絡み屋を通報）' : '非常通報ボタン（いたずら厳禁）' };
     }
     { const wp = wrongWarnPrompt(g, ap, apd); if (wp) return wp; }
-    if (g.view && seatOn(g)) return { act: 'view', label: '🪟 窓の外を見る', id: -1 }; // 立っていても景色を見られる（ほかにすることがないとき）
     return null;
   }
   // 停車中で、開いているドアの近くにいる（駅員に届けられる）
@@ -1457,6 +1456,12 @@
     { k: 'rainbow', icon: '🌈', name: '虹', text: '空に大きな虹がかかっている', day: true },
     { k: 'hanabi', icon: '🎆', name: '花火', text: '遠くで花火が上がった！', night: true }, // 夜だけ（g.night は game.js が窓の外の時間帯で決める）
   ];
+  function seeView(g) { // 景色を見た：精神 +12・体力 +4・集める
+    const pl = g.player, v = VIEWS.find((x) => x.k === g.view.k); g.view.seen = true;
+    pl.mind = Math.min(C.MAX_MIND, pl.mind + 12); pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 4);
+    g.stats.views = (g.stats.views || 0) + 1; (g.stats.viewKeys = g.stats.viewKeys || []).includes(v.k) || g.stats.viewKeys.push(v.k);
+    emit(g, { type: 'view', k: v.k, icon: v.icon, text: v.text });
+  }
   function seatOn(g) { return !g.multi && !g.mikiwame && !g.tutorial; }
   function mySeat(g) { const pl = g.player; return pl.seat >= 0 ? g.seats[pl.seat] : null; }
   function seatNeighbor(g, seat, f) { return g.people.find((q) => q.state === 'seated' && q.seat >= 0 && q.seat !== seat.id && g.seats[q.seat].side === seat.side && Math.abs(g.seats[q.seat].x - seat.x) < 0.6 && (!f || f(q))); }
@@ -1495,8 +1500,16 @@
       if (g.viewT <= 0) {
         g.viewT = g.r.range(30, 50);
         const pool = VIEWS.filter((v) => (g.night ? !v.day : !v.night)), v = g.r.pick(pool);
-        g.view = { k: v.k, t: 16 }; toast(g, v.icon + ' 窓の外に何か見える…', 'info');
+        // どちらの窓に出るか：景色の場所しだい（進行方向の右か左かは毎回ランダム）。座った席では決まらない（2026-12-02・本人）。進行方向は +x、右は +z
+        g.view = { k: v.k, t: 16, side: g.r.chance(0.5) ? 1 : -1 };
+        const pl = g.player, sd = g.view.side, rz = -Math.sin(pl.yaw) * sd, fz = -Math.cos(pl.yaw) * sd; // 自分から見て、どの窓か
+        const where = seat ? (seat.side === sd ? 'うしろの窓' : '向かいの窓') : rz > 0.4 ? '右の窓' : rz < -0.4 ? '左の窓' : fz > 0 ? '前の窓' : 'うしろの窓';
+        toast(g, v.icon + ' ' + where + 'の外に何か見える…', 'info');
       }
+    }
+    if (g.view && !g.view.seen) { // 🪟 ボタンはなし（2026-12-02・本人）：景色の出ている窓のほうを 1.5 秒見たら「見た」
+      const pl = g.player;
+      if (-Math.cos(pl.yaw) * g.view.side > 0.55 && pl.pitch > -0.6) { g.view.lookT = (g.view.lookT || 0) + dt; if (g.view.lookT >= 1.5) seeView(g); }
     }
     if (!seat) { g.seatEvT = Math.max(g.seatEvT || 0, 10); return; }
     // ② 前に立った人：ときどき重そうな荷物を持っている
@@ -1531,14 +1544,12 @@
     if (e && e.k === 'talk') { const p = person(g, e.id); if (p && TALK[p.type]) return { act: TALK[p.type].act, label: TALK[p.type].label, id: p.id }; }
     // 荷物のボタンは 8 秒だけ（ずっと出ると「立ち上がる」が押せない）
     if (!g.bag) { const q = seatFront(g, seat, (q) => q.heavy && !q.bagDone && g.t - (q.heavyT || 0) < 8); if (q) return { act: 'bag', label: '🎒 荷物を持ってあげる', id: q.id }; }
-    if (g.view) return { act: 'view', label: '🪟 窓の外を見る', id: -1 };
     return null;
   }
   function seatAct(g, pr) { // seatPrompt のボタンを押したとき（true：ここで処理した）
     const pl = g.player, p = person(g, pr.id);
     switch (pr.act) {
       case 'trip': if (p) doTrip(g, p); return true;
-      case 'view': if (g.view) { const v = VIEWS.find((x) => x.k === g.view.k); g.view = null; pl.mind = Math.min(C.MAX_MIND, pl.mind + 12); pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 4); g.stats.views = (g.stats.views || 0) + 1; (g.stats.viewKeys = g.stats.viewKeys || []).includes(v.k) || g.stats.viewKeys.push(v.k); emit(g, { type: 'view', k: v.k, icon: v.icon, text: v.text }); } return true;
       case 'shoulder': if (p) { g.seatEv = null; g.stats.shoulders = (g.stats.shoulders || 0) + 1; bubble(g, p, 'zzz…むにゃ…', 2); hurtMind(g, 3, '肩が重い'); deed(g, 20, '寝ている人に肩を貸した'); } return true;
       case 'candy': if (p) { g.seatEv = null; bubble(g, p, 'はい、どうぞ〜♪', 2); pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 12); pl.mind = Math.min(C.MAX_MIND, pl.mind + 6); g.stats.candy = (g.stats.candy || 0) + 1; toast(g, '🍬 アメちゃんをもらった（体力+12）', 'good'); emit(g, { type: 'sfx', name: 'drink' }); } return true;
       case 'tell': case 'listen': if (p) {

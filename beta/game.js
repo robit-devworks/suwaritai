@@ -460,7 +460,7 @@
   const VW_D = 40, VW_SEC = 3; // 3 秒かけて、ビル群がうすれながらうしろへ流れ、景色が濃くなりながら前から流れてくる
   function viewSetup(g, k) {
     const pl = g.player, s = pl.seat >= 0 ? g.seats[pl.seat] : null;
-    VW.side = s ? -s.side : (Math.cos(pl.yaw) < 0 ? 1 : -1); // 見ている側の窓（座っていれば向かいの窓）
+    VW.side = g.view && g.view.side ? g.view.side : s ? -s.side : (Math.cos(pl.yaw) < 0 ? 1 : -1); // 景色の出る側の窓（logic.js が決める）
     VW.night = todKey === 'night' && k !== 'sunset';
     sky.material.map = k === 'sunset' ? SKY.sunset : VW.night || k === 'hanabi' ? SKY.night : SKY.day; sky.material.needsUpdate = true;
     for (const kk in VW.parts) VW.parts[kk].g.visible = false;
@@ -2430,7 +2430,7 @@
         }
         case 'seatFree': { const s = g.seats[e.id]; if (s && Math.hypot(s.x - g.player.x, s.fz - g.player.z) < 3.5) sfx('free'); break; }
         case 'view': { // 🪟 窓の外の景色（座っているとき）
-          viewShowK = e.k; viewShowT = 14; viewCut = 5; // 5 秒ほど窓ぎわから外を見せる（2026-12-02・本人：短すぎた）。そのあとも 14 秒は窓の外に残す
+          viewShowK = e.k; viewShowT = 6; // 見たあとも少し窓の外に残す（窓ぎわからのカメラは、ボタンをなくしたのでやめた・2026-12-02）
           const v = $('viewFx'); v.querySelector('b').textContent = e.icon; v.querySelector('span').textContent = e.text; v.classList.add('on'); clearTimeout(v._t); v._t = setTimeout(() => v.classList.remove('on'), 2600);
           profile.views = profile.views || {}; const nw = !profile.views[e.k]; profile.views[e.k] = 1; saveProfile();
           addToast('🪟 ' + e.text + '（精神+12）' + (nw ? '　📷 景色 ' + Object.keys(profile.views).length + ' / ' + SW.VIEWS.length + ' 種類' : ''), 'good'); track('景色を見た：' + e.k); break;
