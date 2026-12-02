@@ -933,7 +933,9 @@
     for (const d of DOORS) for (const side of [-1, 1]) {
       if (dist2(pl.x, pl.z, d + 0.75, side * 1.1) < 0.55 && Math.abs(pl.z) > 0.8) return { act: 'sos', label: g.chikan && g.chikan.stage === 'active' ? '非常通報ボタン（絡み屋を通報）' : '非常通報ボタン（いたずら厳禁）' };
     }
-    return wrongWarnPrompt(g, ap, apd);
+    { const wp = wrongWarnPrompt(g, ap, apd); if (wp) return wp; }
+    if (g.view && seatOn(g)) return { act: 'view', label: '🪟 窓の外を見る', id: -1 }; // 立っていても景色を見られる（ほかにすることがないとき）
+    return null;
   }
   // 停車中で、開いているドアの近くにいる（駅員に届けられる）
   function atOpenDoor(g) {
@@ -1487,16 +1489,16 @@
         g.seatEv = null;
       } else if (e.k === 'lean') pl.mind = Math.max(0, pl.mind - 0.6 * dt); // 重い…
     }
-    if (g.view) { g.view.t -= dt; if (g.view.t <= 0 || g.phase !== 'travel') g.view = null; }
-    if (!seat) { g.seatEvT = Math.max(g.seatEvT || 0, 10); return; }
-    if (g.phase === 'travel' && !g.view && g.phaseT > 3) { // ⑤ 窓の外の景色（座っているときだけ出る）
+    if (g.view) { g.view.t -= dt; if (g.view.t <= 0) g.view = null; } // 駅に着いても、見られる時間のあいだは残す
+    if (g.phase === 'travel' && !g.view && g.phaseT > 3) { // ⑤ 窓の外の景色（2026-12-02・本人：立っていても見られるように・見られる時間を長く。前は座っているときだけ 7 秒）
       g.viewT = (g.viewT == null ? g.r.range(8, 20) : g.viewT) - dt;
       if (g.viewT <= 0) {
-        g.viewT = g.r.range(35, 60);
+        g.viewT = g.r.range(30, 50);
         const pool = VIEWS.filter((v) => (g.night ? !v.day : !v.night)), v = g.r.pick(pool);
-        g.view = { k: v.k, t: 7 }; toast(g, v.icon + ' 窓の外に何か見える…', 'info');
+        g.view = { k: v.k, t: 16 }; toast(g, v.icon + ' 窓の外に何か見える…', 'info');
       }
     }
+    if (!seat) { g.seatEvT = Math.max(g.seatEvT || 0, 10); return; }
     // ② 前に立った人：ときどき重そうな荷物を持っている
     for (const q of g.people) if (!q.frontSeen && q.state === 'stand' && dist2(q.x, q.z, seat.x, seat.fz) < 0.81) {
       q.frontSeen = true;

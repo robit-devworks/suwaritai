@@ -1437,7 +1437,7 @@
       L.far.material.map.offset.x = sgn * trainPos * 0.0016;
     }
     viewTick(g, dt);
-    if (BETA && g.viewT > 6) g.viewT = 6; // 🧪 テスト版：座っていると 6 秒ごとに景色（確かめやすく）
+    if (BETA && g.viewT > 6 && !g.view) g.viewT = 6; // 🧪 テスト版：座っていると 6 秒ごとに景色（確かめやすく）
     for (const L of outsideLayers) {
       const sgn = L.s > 0 ? -1 : 1;
       L.near.material.map.offset.x = sgn * trainPos * 0.075;
@@ -2413,7 +2413,7 @@
         }
         case 'seatFree': { const s = g.seats[e.id]; if (s && Math.hypot(s.x - g.player.x, s.fz - g.player.z) < 3.5) sfx('free'); break; }
         case 'view': { // 🪟 窓の外の景色（座っているとき）
-          viewShowK = e.k; viewShowT = 6; viewCut = 3.2; // 3 秒ほど窓ぎわから外を見せる
+          viewShowK = e.k; viewShowT = 14; viewCut = 5; // 5 秒ほど窓ぎわから外を見せる（2026-12-02・本人：短すぎた）。そのあとも 14 秒は窓の外に残す
           const v = $('viewFx'); v.querySelector('b').textContent = e.icon; v.querySelector('span').textContent = e.text; v.classList.add('on'); clearTimeout(v._t); v._t = setTimeout(() => v.classList.remove('on'), 2600);
           profile.views = profile.views || {}; const nw = !profile.views[e.k]; profile.views[e.k] = 1; saveProfile();
           addToast('🪟 ' + e.text + '（精神+12）' + (nw ? '　📷 景色 ' + Object.keys(profile.views).length + ' / ' + SW.VIEWS.length + ' 種類' : ''), 'good'); track('景色を見た：' + e.k); break;
