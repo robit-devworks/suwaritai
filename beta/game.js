@@ -1383,6 +1383,7 @@
       L.far.material.map.offset.x = sgn * trainPos * 0.0016;
     }
     viewTick(g, dt);
+    if (BETA && g.viewT > 6) g.viewT = 6; // 🧪 テスト版：座っていると 6 秒ごとに景色（確かめやすく）
     for (const L of outsideLayers) {
       const sgn = L.s > 0 ? -1 : 1;
       L.near.material.map.offset.x = sgn * trainPos * 0.075;
