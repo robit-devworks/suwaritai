@@ -191,6 +191,8 @@
 
   const ACHIEVEMENTS = [
     { id: 'first_sit', name: 'はじめての着席', desc: '席に座る' },
+    { id: 'shasou', name: '車窓マスター', desc: 'ふつうの景色を 6 種類ぜんぶ見る（🪟 景色図鑑）' },
+    { id: 'shasou_rare', name: '奇跡の車窓', desc: 'レアな景色を見る' },
     { id: 'quick5', name: '秒速着席', desc: '空いてから1秒以内に座る×5（1回で）' },
     { id: 'saint5', name: '聖人', desc: '1回で5回席を譲る' },
     { id: 'hunter3', name: '絡み屋ハンター', desc: '絡み屋を合計3人KO' },
@@ -933,7 +935,8 @@
     for (const d of DOORS) for (const side of [-1, 1]) {
       if (dist2(pl.x, pl.z, d + 0.75, side * 1.1) < 0.55 && Math.abs(pl.z) > 0.8) return { act: 'sos', label: g.chikan && g.chikan.stage === 'active' ? '非常通報ボタン（絡み屋を通報）' : '非常通報ボタン（いたずら厳禁）' };
     }
-    return wrongWarnPrompt(g, ap, apd);
+    { const wp = wrongWarnPrompt(g, ap, apd); if (wp) return wp; }
+    return null;
   }
   // 停車中で、開いているドアの近くにいる（駅員に届けられる）
   function atOpenDoor(g) {
@@ -1450,11 +1453,25 @@
   const VIEWS = [
     { k: 'fuji', icon: '🗻', name: '富士山', text: '富士山がくっきり見える…' },
     { k: 'sea', icon: '🌊', name: '海', text: 'キラキラした海が広がっている' },
-    { k: 'sunset', icon: '🌇', name: '夕焼け', text: '街が夕焼けで真っ赤に染まっている' },
+    { k: 'sunset', icon: '🌇', name: '夕焼け', text: '街が夕焼けで真っ赤に染まっている', day: true },
     { k: 'sakura', icon: '🌸', name: '桜並木', text: '線路ぞいの桜が満開だ' },
-    { k: 'rainbow', icon: '🌈', name: '虹', text: '空に大きな虹がかかっている' },
-    { k: 'hanabi', icon: '🎆', name: '花火', text: '遠くで花火が上がった！', rare: true },
+    { k: 'rainbow', icon: '🌈', name: '虹', text: '空に大きな虹がかかっている', day: true },
+    { k: 'hanabi', icon: '🎆', name: '花火', text: '遠くで花火が上がった！', night: true },
+    // ✨ レアな景色（2026-12-02・本人）：めったに出ない（RARE_P）。見られたら精神 +25・体力 +10
+    { k: 'rocket', icon: '🚀', name: 'ロケットの打ち上げ', text: 'ロケットが打ち上がった！！', rare: true },
+    { k: 'whale', icon: '🐋', name: 'クジラ', text: '海でクジラが跳ねた！！', rare: true, day: true },
+    { k: 'shinkansen', icon: '🚄', name: '新幹線', text: '新幹線とすれちがった！', rare: true, day: true },
+    { k: 'castle', icon: '🏯', name: 'お城', text: '丘の上にお城が見える…！', rare: true, day: true },
+    { k: 'moon', icon: '🌕', name: '大きな満月', text: '大きな満月がのぼってきた…', rare: true, night: true },
+    { k: 'ufo', icon: '🛸', name: 'UFO', text: '…UFO！？', rare: true, night: true }, // 夜だけ（g.night は game.js が窓の外の時間帯で決める）
   ];
+  const RARE_P = 0.08; // 景色がレアになる割合
+  function seeView(g) { // 景色を見た：精神 +12・体力 +4（レアは +25・+10）・集める
+    const pl = g.player, v = VIEWS.find((x) => x.k === g.view.k); g.view.seen = true;
+    pl.mind = Math.min(C.MAX_MIND, pl.mind + (v.rare ? 25 : 12)); pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + (v.rare ? 10 : 4));
+    g.stats.views = (g.stats.views || 0) + 1; (g.stats.viewKeys = g.stats.viewKeys || []).includes(v.k) || g.stats.viewKeys.push(v.k);
+    emit(g, { type: 'view', k: v.k, icon: v.icon, text: v.text, rare: !!v.rare });
+  }
   function seatOn(g) { return !g.multi && !g.mikiwame && !g.tutorial; }
   function mySeat(g) { const pl = g.player; return pl.seat >= 0 ? g.seats[pl.seat] : null; }
   function seatNeighbor(g, seat, f) { return g.people.find((q) => q.state === 'seated' && q.seat >= 0 && q.seat !== seat.id && g.seats[q.seat].side === seat.side && Math.abs(g.seats[q.seat].x - seat.x) < 0.6 && (!f || f(q))); }
@@ -1487,16 +1504,24 @@
         g.seatEv = null;
       } else if (e.k === 'lean') pl.mind = Math.max(0, pl.mind - 0.6 * dt); // 重い…
     }
-    if (g.view) { g.view.t -= dt; if (g.view.t <= 0 || g.phase !== 'travel') g.view = null; }
-    if (!seat) { g.seatEvT = Math.max(g.seatEvT || 0, 10); return; }
-    if (g.phase === 'travel' && !g.view && g.phaseT > 3) { // ⑤ 窓の外の景色（座っているときだけ出る）
+    if (g.view) { g.view.t -= dt; if (g.view.t <= 0) g.view = null; } // 駅に着いても、見られる時間のあいだは残す
+    if (g.phase === 'travel' && !g.view && g.phaseT > 3) { // ⑤ 窓の外の景色（2026-12-02・本人：立っていても見られるように・見られる時間を長く。前は座っているときだけ 7 秒）
       g.viewT = (g.viewT == null ? g.r.range(8, 20) : g.viewT) - dt;
       if (g.viewT <= 0) {
-        g.viewT = g.r.range(35, 60);
-        const pool = VIEWS.filter((v) => !v.rare || g.r.chance(0.25)), v = g.r.pick(pool);
-        g.view = { k: v.k, t: 7 }; toast(g, v.icon + ' 窓の外に何か見える…', 'info');
+        g.viewT = g.r.range(30, 50);
+        const ok = (v) => (g.night ? !v.day : !v.night), rare = g.r.chance(RARE_P), pool = VIEWS.filter((v) => ok(v) && !!v.rare === rare), v = g.r.pick(pool);
+        // どちらの窓に出るか：景色の場所しだい（進行方向の右か左かは毎回ランダム）。座った席では決まらない（2026-12-02・本人）。進行方向は +x、右は +z
+        g.view = { k: v.k, t: 16, side: g.r.chance(0.5) ? 1 : -1 };
+        const pl = g.player, sd = g.view.side, rz = -Math.sin(pl.yaw) * sd, fz = -Math.cos(pl.yaw) * sd; // 自分から見て、どの窓か
+        const where = seat ? (seat.side === sd ? 'うしろの窓' : '向かいの窓') : rz > 0.4 ? '右の窓' : rz < -0.4 ? '左の窓' : fz > 0 ? '前の窓' : 'うしろの窓';
+        toast(g, v.icon + ' ' + where + 'の外に何か見える…', 'info');
       }
     }
+    if (g.view && !g.view.seen) { // 🪟 ボタンはなし（2026-12-02・本人）：景色の出ている窓のほうを 1.5 秒見たら「見た」
+      const pl = g.player;
+      if (-Math.cos(pl.yaw) * g.view.side > 0.55 && pl.pitch > -0.6) { g.view.lookT = (g.view.lookT || 0) + dt; if (g.view.lookT >= 1.5) seeView(g); }
+    }
+    if (!seat) { g.seatEvT = Math.max(g.seatEvT || 0, 10); return; }
     // ② 前に立った人：ときどき重そうな荷物を持っている
     for (const q of g.people) if (!q.frontSeen && q.state === 'stand' && dist2(q.x, q.z, seat.x, seat.fz) < 0.81) {
       q.frontSeen = true;
@@ -1529,14 +1554,12 @@
     if (e && e.k === 'talk') { const p = person(g, e.id); if (p && TALK[p.type]) return { act: TALK[p.type].act, label: TALK[p.type].label, id: p.id }; }
     // 荷物のボタンは 8 秒だけ（ずっと出ると「立ち上がる」が押せない）
     if (!g.bag) { const q = seatFront(g, seat, (q) => q.heavy && !q.bagDone && g.t - (q.heavyT || 0) < 8); if (q) return { act: 'bag', label: '🎒 荷物を持ってあげる', id: q.id }; }
-    if (g.view) return { act: 'view', label: '🪟 窓の外を見る', id: -1 };
     return null;
   }
   function seatAct(g, pr) { // seatPrompt のボタンを押したとき（true：ここで処理した）
     const pl = g.player, p = person(g, pr.id);
     switch (pr.act) {
       case 'trip': if (p) doTrip(g, p); return true;
-      case 'view': if (g.view) { const v = VIEWS.find((x) => x.k === g.view.k); g.view = null; pl.mind = Math.min(C.MAX_MIND, pl.mind + 12); pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 4); g.stats.views = (g.stats.views || 0) + 1; (g.stats.viewKeys = g.stats.viewKeys || []).includes(v.k) || g.stats.viewKeys.push(v.k); emit(g, { type: 'view', k: v.k, icon: v.icon, text: v.text }); } return true;
       case 'shoulder': if (p) { g.seatEv = null; g.stats.shoulders = (g.stats.shoulders || 0) + 1; bubble(g, p, 'zzz…むにゃ…', 2); hurtMind(g, 3, '肩が重い'); deed(g, 20, '寝ている人に肩を貸した'); } return true;
       case 'candy': if (p) { g.seatEv = null; bubble(g, p, 'はい、どうぞ〜♪', 2); pl.stamina = Math.min(C.MAX_STAMINA, pl.stamina + 12); pl.mind = Math.min(C.MAX_MIND, pl.mind + 6); g.stats.candy = (g.stats.candy || 0) + 1; toast(g, '🍬 アメちゃんをもらった（体力+12）', 'good'); emit(g, { type: 'sfx', name: 'drink' }); } return true;
       case 'tell': case 'listen': if (p) {
@@ -3560,6 +3583,8 @@
     const has = id => profile && profile.ach && profile.ach[id];
     const add = id => { if (!has(id) && !out.includes(id)) out.push(id); };
     if (s.sits > 0) add('first_sit');
+    { const seen = Object.assign({}, profile && profile.views); for (const k of s.viewKeys || []) seen[k] = 1; // 景色図鑑
+      if (VIEWS.filter((v) => !v.rare).every((v) => seen[v.k])) add('shasou'); if (VIEWS.some((v) => v.rare && seen[v.k])) add('shasou_rare'); }
     if (s.quickSits >= 5) add('quick5');
     if (s.gives >= 5) add('saint5');
     if ((profile ? (profile.chikanTotal || 0) : 0) + s.chikanKO >= 3) add('hunter3');
