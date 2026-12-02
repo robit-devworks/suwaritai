@@ -456,24 +456,41 @@
     P.bursts.push({ dots, m, t: 0 }); sfxSoft();
   }
   function sfxSoft() { try { if (AU.ctx && AU.on) tone(90, 0.25, 'sine', 0.05); } catch (e) { } }
+  // 切りかえはパッとではなく、景色が前から流れてきて、ビル群はうしろへ流れていく（2026-12-02・本人）。VW.tr：0（ビル群）〜1（景色）
+  const VW_D = 40, VW_SEC = 3; // 3 秒かけて、ビル群がうすれながらうしろへ流れ、景色が濃くなりながら前から流れてくる
+  function viewSetup(g, k) {
+    const pl = g.player, s = pl.seat >= 0 ? g.seats[pl.seat] : null;
+    VW.side = s ? -s.side : (Math.cos(pl.yaw) < 0 ? 1 : -1); // 見ている側の窓（座っていれば向かいの窓）
+    VW.night = todKey === 'night' && k !== 'sunset';
+    sky.material.map = k === 'sunset' ? SKY.sunset : VW.night || k === 'hanabi' ? SKY.night : SKY.day; sky.material.needsUpdate = true;
+    for (const kk in VW.parts) VW.parts[kk].g.visible = false;
+    const P = vPart(k); P.g.visible = true; P.g.rotation.y = VW.side > 0 ? 0 : Math.PI; // 向こう側の窓なら 180° 回す
+    for (const it of P.mats) it.m.color.copy(it.base).multiplyScalar(VW.night ? 0.32 : 1);
+    for (const mv of P.movers) if (mv.x0 == null) mv.x0 = mv.o.position.x; else mv.o.position.x = mv.x0;
+    if (!P.fadeMats) { P.fadeMats = []; P.g.traverse((o) => { if (o.material && !P.fadeMats.includes(o.material)) { P.fadeMats.push(o.material); o.material.transparent = true; o.material.userData.op0 = o.material.opacity; } }); }
+    VW.k = k; VW.tr = 0; VW.dir = 1; VW.root.visible = true;
+    sky.material.transparent = true; for (const L of outsideLayers) L.far.material.transparent = true;
+  }
   function viewTick(g, dt) {
     if (viewShowT > 0) viewShowT -= dt;
-    const k = (g && g.view && g.view.k) || (viewShowT > 0 ? viewShowK : null);
-    if (k !== VW.k) { // 切りかえ
-      VW.k = k; VW.root.visible = !!k;
-      for (const L of outsideLayers) { L.far.visible = !k; L.ground.visible = !k || k === 'sunset' || k === 'hanabi'; }
-      if (k) {
-        const pl = g.player, s = pl.seat >= 0 ? g.seats[pl.seat] : null;
-        VW.side = s ? -s.side : (Math.cos(pl.yaw) < 0 ? 1 : -1); // 見ている側の窓（座っていれば向かいの窓）
-        VW.night = todKey === 'night' && k !== 'sunset';
-        sky.material.map = k === 'sunset' ? SKY.sunset : VW.night || k === 'hanabi' ? SKY.night : SKY.day; sky.material.needsUpdate = true;
-        for (const kk in VW.parts) VW.parts[kk].g.visible = false;
-        const P = vPart(k); P.g.visible = true; P.g.rotation.y = VW.side > 0 ? 0 : Math.PI; // 向こう側の窓なら 180° 回す
-        for (const it of P.mats) it.m.color.copy(it.base).multiplyScalar(VW.night ? 0.32 : 1);
-        for (const mv of P.movers) if (mv.x0 == null) mv.x0 = mv.o.position.x; else mv.o.position.x = mv.x0;
-      }
+    const want = (g && g.view && g.view.k) || (viewShowT > 0 ? viewShowK : null);
+    if (!VW.k && want) viewSetup(g, want);
+    if (!VW.k) return;
+    VW.dir = want === VW.k ? 1 : -1; // 景色が終わったら（または別の景色なら）いったんビル群にもどす
+    VW.tr = Math.max(0, Math.min(1, VW.tr + VW.dir * dt / VW_SEC));
+    const e = VW.tr * VW.tr * (3 - 2 * VW.tr); // なめらかに
+    if (VW.tr <= 0 && VW.dir < 0) { // ビル群にもどりきった
+      VW.k = null; VW.root.visible = false;
+      for (const L of outsideLayers) { L.far.position.x = 0; L.far.material.opacity = 1; L.far.visible = true; }
+      return;
     }
-    if (!k) return;
+    const P0 = VW.parts[VW.k];
+    P0.g.position.x = VW.dir > 0 ? (1 - e) * VW_D : -(1 - e) * VW_D; // 景色は前（+x）から来て、うしろ（-x）へ去る
+    const fx = VW.dir > 0 ? -e * VW_D : e * VW_D;
+    for (const L of outsideLayers) { const on = L.s === VW.side; L.far.position.x = on ? fx : 0; L.far.material.opacity = on ? 1 - e : 1; L.far.visible = !on || e < 0.999; } // 景色が出る側の窓だけ
+    sky.material.opacity = e;
+    for (const m of P0.fadeMats) m.opacity = (m.userData.op0 == null ? 1 : m.userData.op0) * e;
+    const k = VW.k;
     const P = VW.parts[k], v = trainSpeed(g);
     for (const mv of P.movers) { // 景色は電車のうしろへ流れる（向こう側は 180° 回しているので向きを逆に）
       mv.o.position.x -= v * dt * mv.k * VW.side;
