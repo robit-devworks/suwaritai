@@ -468,7 +468,7 @@
     } else if (k === 'fuji') {
       const mt = new T3.Mesh(new T3.ConeGeometry(70, 40, 48, 1, true), keep(vLam('#4b6896'))); mt.position.set(0, 18, 150); g.add(mt);
       const cap = new T3.Mesh(new T3.ConeGeometry(21.2, 12.1, 48, 1, true), keep(vLam('#f4f7fb'))); cap.position.set(0, 32.1, 149.6); g.add(cap);
-      P.movers.push({ o: mt, k: 0.015 }, { o: cap, k: 0.015 });
+      P.movers.push({ o: mt, k: 0.015 }, { o: cap, k: 0.015 }); P.focus = cap;
       for (let i = 0; i < 6; i++) { const hl = new T3.Mesh(new T3.SphereGeometry(1, 16, 8, 0, TAU, 0, Math.PI / 2), keep(vLam(i % 2 ? '#5f8a4e' : '#6f9a58'))); hl.scale.set(18 + (i % 3) * 8, 5 + (i % 2) * 3, 10); hl.position.set(-90 + i * 36, -1, 60 + (i % 3) * 12); g.add(hl); P.movers.push({ o: hl, k: 0.12, wrap: 110 }); }
       const field = new T3.Mesh(new T3.PlaneGeometry(420, 120), keep(vLam('#7a9a5a'))); field.rotation.x = -Math.PI / 2; field.position.set(0, -1.05, 66); g.add(field);
     } else if (k === 'sakura') {
@@ -487,7 +487,7 @@
       cols.forEach((col, i) => { const ring = new T3.Mesh(new T3.TorusGeometry(42 - i * 1.3, 0.7, 6, 96, Math.PI), new T3.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.42, fog: false, depthWrite: false })); ring.position.set(0, -6, 140); g.add(ring); P.movers.push({ o: ring, k: 0.01 }); });
       for (let i = 0; i < 6; i++) { const hl = new T3.Mesh(new T3.SphereGeometry(1, 16, 8, 0, TAU, 0, Math.PI / 2), keep(vLam(i % 2 ? '#5f8a4e' : '#6f9a58'))); hl.scale.set(20, 6, 10); hl.position.set(-90 + i * 36, -1, 70); g.add(hl); P.movers.push({ o: hl, k: 0.12, wrap: 110 }); }
     } else if (k === 'sunset') {
-      const sun = new T3.Sprite(new T3.SpriteMaterial({ map: glowTex('#fff3c4', 'rgba(255,170,90,.55)'), fog: false, depthWrite: false })); sun.scale.set(46, 46, 1); sun.position.set(0, 20, 170); g.add(sun); P.movers.push({ o: sun, k: 0.005 });
+      const sun = new T3.Sprite(new T3.SpriteMaterial({ map: glowTex('#fff3c4', 'rgba(255,170,90,.55)'), fog: false, depthWrite: false })); sun.scale.set(46, 46, 1); sun.position.set(0, 20, 170); g.add(sun); P.focus = sun; P.movers.push({ o: sun, k: 0.005 });
       const sl = canvasTex(1024, 128, (c, w, h) => { c.clearRect(0, 0, w, h); let x = 0; c.fillStyle = '#2b1f33'; while (x < w) { const bw = 14 + Math.random() * 40, bh = 20 + Math.random() * 90; c.fillRect(x, h - bh, bw, bh); x += bw + Math.random() * 6; } });
       sl.wrapS = T3.RepeatWrapping; sl.repeat.set(2, 1);
       const sky2 = new T3.Mesh(new T3.PlaneGeometry(300, 12), new T3.MeshBasicMaterial({ map: sl, transparent: true, fog: false, depthWrite: false })); sky2.position.set(0, 2.5, 70); sky2.rotation.y = Math.PI; g.add(sky2); P.skyline = sl;
@@ -525,7 +525,7 @@
       const nose = new T3.Mesh(new T3.ConeGeometry(1.3, 4, 16), keep(vLam('#f2f2f2'))); nose.position.y = 9; rk.add(nose);
       for (let i = 0; i < 4; i++) { const fin = new T3.Mesh(new T3.BoxGeometry(0.3, 3, 2), keep(vLam('#2f5fae'))); fin.position.set(Math.cos(i * Math.PI / 2) * 1.4, -6, Math.sin(i * Math.PI / 2) * 1.4); fin.rotation.y = -i * Math.PI / 2; rk.add(fin); }
       const fl = new T3.Sprite(new T3.SpriteMaterial({ map: glowTex('#fff6c8', 'rgba(255,140,40,.7)'), fog: false, depthWrite: false, blending: T3.AdditiveBlending })); fl.scale.set(8, 14, 1); fl.position.y = -10; rk.add(fl);
-      rk.position.set(0, 6, 62); g.add(rk);
+      rk.position.set(0, 6, 62); g.add(rk); P.focus = rk;
       P.anim = (dt) => { P.t = (P.t || 0) + dt; const t = P.t % 7, up = t < 1.0 ? 0 : (t - 1.0) * (t - 1.0) * 1.6; rk.position.y = 6 + up; fl.visible = t > 0.3; fl.scale.set(7 + Math.random() * 2, 12 + Math.random() * 5, 1);
         if (t > 0.3 && Math.random() < (t < 2 ? 0.9 : 0.5)) vPuffs(P, new T3.Vector3(rk.position.x, rk.position.y - 11, rk.position.z), 1, '#f0f0f0', t < 2 ? 5 : 3, t < 2 ? 0.5 : -1); puffTick(P, dt); };
     } else if (k === 'whale') { // 🐋 沖でクジラが跳ねる
@@ -534,7 +534,7 @@
       const b = new T3.Mesh(new T3.SphereGeometry(1, 20, 12), mat); b.scale.set(6, 2.2, 2.4); wh.add(b);
       const belly = new T3.Mesh(new T3.SphereGeometry(1, 20, 12), keep(vLam('#d9dfe6'))); belly.scale.set(5.2, 1.4, 1.8); belly.position.y = -0.9; wh.add(belly);
       const tail = new T3.Mesh(new T3.BoxGeometry(0.4, 0.4, 5), mat); tail.position.set(-6.4, 0.3, 0); wh.add(tail);
-      g.add(wh); wh.visible = false;
+      g.add(wh); wh.visible = false; P.focus = wh;
       P.anim = (dt) => { P.t = (P.t || 0) + dt; const t = P.t % 3.2;
         if (t < 2.2) { const u = t / 2.2; wh.visible = true; wh.position.set(-10 + u * 18, -3 + Math.sin(u * Math.PI) * 9, 34); wh.rotation.z = Math.cos(u * Math.PI) * 0.9; if (t < 0.05 || (t > 2.1 && !P.spl)) { vPuffs(P, new T3.Vector3(wh.position.x, -0.5, 34), 16, '#ffffff', 3, 5); P.spl = t > 2.1; } }
         else { wh.visible = false; P.spl = false; }
@@ -547,7 +547,7 @@
       const st = new T3.Mesh(new T3.BoxGeometry(70.2, 0.35, 3.3), bm); st.position.y = 0.4; tr.add(st);
       const win = new T3.Mesh(new T3.BoxGeometry(66, 0.7, 3.3), keep(vLam('#2a3a52'))); win.position.y = 1.9; tr.add(win);
       const nose = new T3.Mesh(new T3.SphereGeometry(1, 16, 10), wm); nose.scale.set(9, 1.7, 1.6); nose.position.set(35, 1.0, 0); tr.add(nose);
-      tr.position.set(110, -0.6, 8); g.add(tr);
+      tr.position.set(110, -0.6, 8); g.add(tr); P.focus = tr;
       P.anim = (dt) => { P.t = (P.t || 0) + dt; const t = P.t % 3; tr.position.x = 110 - t * 90; }; // 向こうから来て、うしろへ
     } else if (k === 'castle') { // 🏯 丘の上のお城
       vField(g, P, keep); vHills(g, P, keep, 95);
@@ -559,11 +559,11 @@
         const rf = new T3.Mesh(new T3.ConeGeometry(w * 0.85, 2.2, 4), roof); rf.rotation.y = Math.PI / 4; rf.scale.z = d / w; rf.position.y = y + h + 1; c.add(rf);
       });
       const gold = new T3.Mesh(new T3.SphereGeometry(0.5, 8, 6), new T3.MeshBasicMaterial({ color: '#f2c230', fog: false })); gold.position.y = 26; c.add(gold);
-      c.position.set(4, -1, 58); g.add(c); P.movers.push({ o: c, k: 0.05 });
+      c.position.set(4, -1, 58); g.add(c); P.movers.push({ o: c, k: 0.05 }); P.focus = gold;
     } else if (k === 'moon') { // 🌕 大きな満月がのぼる
       vSkyline(g, P, true);
       const mt = canvasTex(256, 256, (cx, w, h) => { const gr = cx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, '#fff8dc'); gr.addColorStop(0.36, '#ffe9a8'); gr.addColorStop(0.4, 'rgba(255,230,150,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, w, h); cx.fillStyle = 'rgba(200,180,120,.35)'; for (const [x, y, r] of [[110, 100, 14], [150, 140, 10], [120, 150, 8], [100, 130, 6]]) { cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); } });
-      const moon = new T3.Sprite(new T3.SpriteMaterial({ map: mt, fog: false, depthWrite: false })); moon.scale.set(70, 70, 1); moon.position.set(-8, 6, 170); g.add(moon);
+      const moon = new T3.Sprite(new T3.SpriteMaterial({ map: mt, fog: false, depthWrite: false })); moon.scale.set(70, 70, 1); moon.position.set(-8, 6, 170); g.add(moon); P.focus = moon;
       P.anim = (dt) => { P.t = (P.t || 0) + dt; moon.position.y = 6 + Math.min(16, P.t * 1.6); };
     } else if (k === 'ufo') { // 🛸 夜の街の上に UFO
       vSkyline(g, P, true);
@@ -571,7 +571,7 @@
       const dome = new T3.Mesh(new T3.SphereGeometry(2.2, 20, 10, 0, TAU, 0, Math.PI / 2), new T3.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.7, fog: false })); dome.position.y = 0.8; u.add(dome);
       const lights = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, l = new T3.Mesh(new T3.SphereGeometry(0.35, 8, 6), new T3.MeshBasicMaterial({ color: ['#ff4b4b', '#ffe14a', '#5fdc6a'][i % 3], fog: false })); l.position.set(Math.cos(a) * 5.6, -0.2, Math.sin(a) * 5.6); u.add(l); lights.push(l); }
       const beam = new T3.Mesh(new T3.ConeGeometry(5, 16, 24, 1, true), new T3.MeshBasicMaterial({ color: '#c8ffb0', transparent: true, opacity: 0.22, fog: false, depthWrite: false, side: T3.DoubleSide })); beam.position.y = -8; u.add(beam);
-      u.position.set(0, 12, 45); g.add(u);
+      u.position.set(0, 12, 45); g.add(u); P.focus = u;
       P.anim = (dt) => { P.t = (P.t || 0) + dt; const t = P.t; u.position.y = 12 + Math.sin(t * 2) * 0.8; u.position.x = Math.sin(t * 0.7) * 6 + (t % 5 > 4.6 ? (t % 5 - 4.6) * 30 : 0); u.rotation.y += dt * 1.5; lights.forEach((l, i) => { l.visible = Math.floor(t * 6 + i) % 3 !== 0; }); beam.material.opacity = 0.15 + Math.abs(Math.sin(t * 3)) * 0.15; };
     }
   }
@@ -632,9 +632,14 @@
     }
   }
   let viewShowK = null, viewShowT = 0, viewCut = 0; // 見たあとも少しのあいだ出しておく。viewCut：見た瞬間、窓ぎわから外を映す残り秒
-  function viewCam(g) { // 向かいの窓ぎわ（頭の上あたり）から、外をまっすぐ見る
-    const pl = g.player, sd = VW.side;
-    camera.position.set(pl.x + 0.3, 1.62, sd * 1.12); camera.rotation.set(0.02, sd > 0 ? Math.PI : 0, 0);
+  const _vf = new T3.Vector3();
+  function viewCam(g) { // 景色の側の窓ぎわ（頭の上あたり）から外を見る。見どころ（P.focus）があればそこに寄る
+    const pl = g.player, sd = VW.side, P = VW.k && VW.parts[VW.k];
+    let cx = pl.x; if (P && P.focus) { P.focus.getWorldPosition(_vf); cx = Math.max(CAR_X0 + 1, Math.min(CAR_X1 - 1, _vf.x)); } // 見どころの正面の窓へ（柱でかくれないように）
+    camera.position.set(cx, 1.62, sd * 1.62); camera.rotation.set(0.04, sd > 0 ? Math.PI : 0, 0); // 窓ガラスのすぐ外（柱にかからない）
+    if (P && P.focus) { camera.lookAt(_vf.x, Math.max(1.4, _vf.y), _vf.z); camera.fov = 50; camera.updateProjectionMatrix(); }
+    document.body.classList.add('tpv'); // 照準・様子のカードを出さない
+    for (const L of outsideLayers) if (L.s === sd) L.near.visible = false; // 手前の電柱でかくれないように
   }
   let todKey = '';
   let todForce = null; // イベントステージで時間帯を決めるとき
@@ -1584,6 +1589,7 @@
       L.far.material.map.offset.x = sgn * trainPos * 0.0016;
     }
     viewTick(g, dt);
+    { const on = !!(g.view && !g.view.seen && !g.over && state === 'play' && !RP.active && !(MP.active)); if (on !== hud.gaze) { hud.gaze = on; $('bGaze').classList.toggle('hidden', !on); } } // 🪟 眺めるボタン
     if (BETA && g.viewT > 6 && !g.view) g.viewT = 6; // 🧪 テスト版：座っていると 6 秒ごとに景色（確かめやすく）
     for (const L of outsideLayers) {
       const sgn = L.s > 0 ? -1 : 1;
@@ -1825,6 +1831,7 @@
     if (e.code === 'KeyF' && !e.repeat) punchDown();
     if (e.code === 'Space') { if (!e.repeat) inp.bracePressed = true; e.preventDefault(); }
     if (e.code === 'KeyQ') inp.fakeSleep = true;
+    if (e.code === 'KeyG') inp.gaze = true; // 🪟 眺める
     if (e.code === 'KeyV' && state === 'play') $('tpvBtn').click(); // V：1人称／3人称
     if (e.code === 'KeyR' && state === 'play') turnBack();
     if (/^Digit[1-7]$/.test(e.code) && SLOT[+e.code.slice(5) - 1] != null) inp.skill = SLOT[+e.code.slice(5) - 1];
@@ -2560,7 +2567,7 @@
         }
         case 'seatFree': { const s = g.seats[e.id]; if (s && Math.hypot(s.x - g.player.x, s.fz - g.player.z) < 3.5) sfx('free'); break; }
         case 'view': { // 🪟 窓の外の景色（座っているとき）
-          viewShowK = e.k; viewShowT = 6; // 見たあとも少し窓の外に残す（窓ぎわからのカメラは、ボタンをなくしたのでやめた・2026-12-02）
+          viewShowK = e.k; viewShowT = 6; viewCut = 5; if (VW.k === e.k) VW.tr = 1; // 🪟 眺める：5 秒、窓ぎわから景色を映す（レアはその景色に寄る）。見たあとも少し窓の外に残す
           const v = $('viewFx'); v.querySelector('b').textContent = e.icon; v.querySelector('span').textContent = e.text; v.classList.add('on'); clearTimeout(v._t); v._t = setTimeout(() => v.classList.remove('on'), 2600);
           profile.views = profile.views || {}; const nw = !profile.views[e.k]; profile.views[e.k] = 1; saveProfile();
           addToast((e.rare ? '✨ レアな景色！ ' : '🪟 ') + e.text + (e.rare ? '（精神+25・体力+10）' : '（精神+12）') + (nw ? '　📷 景色図鑑 ' + Object.keys(profile.views).filter((k) => SW.VIEWS.some((v) => v.k === k)).length + ' / ' + SW.VIEWS.length : ''), 'good'); track('景色を見た：' + e.k); if (e.rare && G) addMoment(400, e.icon + ' レアな景色「' + (SW.VIEWS.find((v) => v.k === e.k) || {}).name + '」を見た'); break;
@@ -3632,6 +3639,9 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-03', t: '🪟 景色は「眺める」ボタンでじっくり', items: [
+      '🪟 窓の外に景色が出ると「眺める」ボタン。押すと UFO・ロケット・富士山などに寄って、5 秒じっくり見られる（PC は G キー）',
+    ] },
     { d: '2026-12-02', t: '🪟 窓の外の景色が本物に！ レアな景色も', items: [
       '🌊 海・🗻 富士山・🌸 桜並木などが、窓の外にほんとうに流れてくる。景色の出ている窓のほうを見るだけで心が回復（立っていても OK）',
       '✨ めったに見られないレアな景色が 6 つ（🚀 ロケット・🐋 クジラ・🚄 新幹線・🏯 お城・🌕 満月・🛸 UFO）',
@@ -3865,6 +3875,8 @@
   $('bRank').addEventListener('click', () => { backTo = 'title'; show('rank'); setRankTab(rankTab); track('ランキングを開いた'); });
   $('tpvBtn').addEventListener('click', () => { TPVP = !TPVP; profile.tpvP = TPVP ? 1 : 0; saveProfile(); camYaw = null; $('tpvBtn').textContent = TPVP ? '👁' : '🎥'; addToast(TPVP ? '🎥 3人称にした（もう一度押すと 1人称）' : '👁 1人称にもどした', 'info'); track(TPVP ? '遊ぶとき3人称にした' : '遊ぶとき1人称にもどした'); });
   $('tpvBtn').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
+  $('bGaze').addEventListener('click', (e) => { e.stopPropagation(); inp.gaze = true; });
+  $('bGaze').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
   $('tpvBtn').textContent = profile.tpvP ? '👁' : '🎥';
   $('pauseBtn').addEventListener('click', () => pause());
   $('pauseBtn').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
@@ -6580,8 +6592,8 @@
       faceTick(dt);
       const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + inp.joyX;
       const mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - inp.joyY;
-      const li = { mx, mz, yaw: inp.yaw, pitch: inp.pitch, action: inp.action, punch: inp.punch, brace: !!keys.Space || inp.braceTouch, bracePressed: inp.bracePressed, fakeSleep: inp.fakeSleep, skill: inp.skill, throwPow: inp.throwPow, gesture: inp.gesture };
-      inp.action = inp.punch = inp.bracePressed = inp.fakeSleep = false; inp.skill = -1; inp.throwPow = null; inp.gesture = null;
+      const li = { mx, mz, yaw: inp.yaw, pitch: inp.pitch, action: inp.action, punch: inp.punch, brace: !!keys.Space || inp.braceTouch, bracePressed: inp.bracePressed, fakeSleep: inp.fakeSleep, skill: inp.skill, throwPow: inp.throwPow, gesture: inp.gesture, gaze: inp.gaze };
+      inp.action = inp.punch = inp.bracePressed = inp.fakeSleep = inp.gaze = false; inp.skill = -1; inp.throwPow = null; inp.gesture = null;
       mpFrame(dt, t, li);
       if (MP.active && MP.loopNet && !MP.isHost && !MP.spect && !document.hidden && MP.snapAt && Date.now() - MP.snapAt > LOOP_STALL) loopHostLost('止まった'); // ホストのアプリが裏に回った など
       if (MP.active && G) {
@@ -6599,11 +6611,11 @@
       faceTick(dt);
       const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + inp.joyX;
       const mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - inp.joyY;
-      const li = { mx, mz, yaw: inp.yaw, pitch: inp.pitch, action: inp.action, punch: inp.punch, brace: !!keys.Space || inp.braceTouch, bracePressed: inp.bracePressed, fakeSleep: inp.fakeSleep, skill: inp.skill, throwPow: inp.throwPow, gesture: inp.gesture };
+      const li = { mx, mz, yaw: inp.yaw, pitch: inp.pitch, action: inp.action, punch: inp.punch, brace: !!keys.Space || inp.braceTouch, bracePressed: inp.bracePressed, fakeSleep: inp.fakeSleep, skill: inp.skill, throwPow: inp.throwPow, gesture: inp.gesture, gaze: inp.gaze };
       const stop = hitStop > 0; // 💥 ヒットストップ：止めているあいだは決まりを進めない（押したボタンはとっておく）
       if (stop) hitStop -= dt;
       else {
-        inp.action = inp.punch = inp.bracePressed = inp.fakeSleep = false; inp.skill = -1; inp.throwPow = null; inp.gesture = null;
+        inp.action = inp.punch = inp.bracePressed = inp.fakeSleep = inp.gaze = false; inp.skill = -1; inp.throwPow = null; inp.gesture = null;
         const sd = slowT > 0 ? (slowT -= dt, dt * 0.35) : dt;
         if (!G.over) SW.update(G, sd, li);
       }
