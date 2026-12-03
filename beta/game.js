@@ -52,6 +52,56 @@
   const PR = Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 1.75);
   renderer.setPixelRatio(PR);
   renderer.outputEncoding = T3.sRGBEncoding;
+  // ✨ 画面の仕上げ（2026-12-02・本人：きれいな画面のゲームにしたい）：光のにじみ（ブルーム）・色の調整（あざやかさ・コントラスト）・画面のふちを少し暗く（ビネット）。
+  //   three.js の examples は使わず、自前の小さな後処理（画面を一度テクスチャに描いてから仕上げる）。WebGL2 の端末だけ。?fx=off で前の見た目（比べる用）。描くのは draw()
+  const FX = (() => {
+    if (!LOOK2 || /[?&]fx=off\b/.test(location.search) || !renderer.capabilities.isWebGL2) return null;
+    const RT = (o) => new T3.WebGLRenderTarget(1, 1, Object.assign({ type: T3.HalfFloatType }, o));
+    const main = RT({ samples: isTouch ? 0 : 4 }), A = RT({ depthBuffer: false }), B = RT({ depthBuffer: false });
+    const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+    const mk = (fs, u) => new T3.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false });
+    // 明るい所だけ取り出す（半分の大きさに。4 か所を混ぜてちらつきを減らす）
+    const bright = mk(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
+      vec3 f(vec2 o){ vec3 c = texture2D(t, vUv + o * px).rgb; return c * smoothstep(1.0, 1.6, max(c.r, max(c.g, c.b))); }
+      void main(){ gl_FragColor = vec4((f(vec2(-1.,-1.)) + f(vec2(1.,-1.)) + f(vec2(-1.,1.)) + f(vec2(1.,1.))) * 0.25, 1.); }`, { t: { value: null }, px: { value: new T3.Vector2() } });
+    const blur = mk(`uniform sampler2D t; uniform vec2 d; varying vec2 vUv;
+      void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227027;
+        c += (texture2D(t, vUv + d * 1.384615).rgb + texture2D(t, vUv - d * 1.384615).rgb) * 0.316216;
+        c += (texture2D(t, vUv + d * 3.230769).rgb + texture2D(t, vUv - d * 3.230769).rgb) * 0.070270;
+        gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, d: { value: new T3.Vector2() } });
+    const comp = mk(`uniform sampler2D t; uniform sampler2D bl; uniform float k; uniform float sat; uniform float con; uniform float vig; uniform vec3 tint; varying vec2 vUv;
+      void main(){
+        vec3 c = min(texture2D(t, vUv).rgb + texture2D(bl, vUv).rgb * k, vec3(1.));
+        c = pow(c, vec3(1. / 2.2));
+        c = (c - 0.5) * con + 0.5;
+        c *= tint;
+        c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat);
+        c *= mix(1. - vig, 1., smoothstep(0.85, 0.3, distance(vUv, vec2(0.5))));
+        gl_FragColor = vec4(pow(clamp(c, 0., 1.), vec3(2.2)), 1.);
+        #include <encodings_fragment>
+      }`, { t: { value: main.texture }, bl: { value: A.texture }, k: { value: 1.1 }, sat: { value: 1.12 }, con: { value: 1.06 }, vig: { value: 0.22 }, tint: { value: new T3.Color(1, 1, 1) } });
+    const quad = new T3.Mesh(new T3.PlaneGeometry(2, 2), comp); quad.frustumCulled = false;
+    const qs = new T3.Scene(); qs.add(quad); const qc = new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const pass = (mat, to) => { quad.material = mat; renderer.setRenderTarget(to); renderer.render(qs, qc); };
+    const bg = new T3.Color();
+    return {
+      tint: comp.uniforms.tint.value, // 時間帯の色み（applyTod で決める）
+      size(w, h) { main.setSize(w, h); const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1); A.setSize(hw, hh); B.setSize(hw, hh); bright.uniforms.px.value.set(1 / w, 1 / h); },
+      draw(sc, cam) {
+        // 空の色（クリアの色）は、そのままだと明るく出てしまうので、ほかの色と同じ形（リニア）にしてから描く
+        const sb = sc.background; if (sb && sb.isColor) sc.background = bg.copy(sb).convertSRGBToLinear();
+        renderer.setRenderTarget(main); renderer.render(sc, cam); sc.background = sb;
+        bright.uniforms.t.value = main.texture; pass(bright, A);
+        const w = A.width, h = A.height;
+        for (const s of [1, 2]) {
+          blur.uniforms.t.value = A.texture; blur.uniforms.d.value.set(s / w, 0); pass(blur, B);
+          blur.uniforms.t.value = B.texture; blur.uniforms.d.value.set(0, s / h); pass(blur, A);
+        }
+        pass(comp, null);
+      },
+    };
+  })();
+  const draw = () => FX ? FX.draw(scene, camera) : renderer.render(scene, camera);
   const scene = new T3.Scene();
   scene.background = new T3.Color('#9ec9e8');
   scene.fog = new T3.Fog('#b9d6ea', 25, 90);
@@ -74,6 +124,7 @@
     applyPland();
     const w = pland ? window.innerHeight : window.innerWidth, h = pland ? window.innerWidth : window.innerHeight;
     renderer.setSize(w, h, false);
+    if (FX) FX.size(Math.round(w * PR), Math.round(h * PR));
     camera.aspect = w / h;
     camera.fov = baseFov = w < h ? 80 : 70;
     camera.updateProjectionMatrix();
@@ -131,7 +182,7 @@
     const ceil = new T3.Mesh(new T3.PlaneGeometry(CAR_L, WALL_Z * 2), lam('#eceae4'));
     ceil.rotation.x = Math.PI / 2; ceil.position.set(CAR_CX, 2.38, 0); car.add(ceil);
     for (const z of [-0.62, 0.62]) {
-      const l = new T3.Mesh(box(CAR_L - 0.4, 0.04, 0.16), new T3.MeshBasicMaterial({ color: '#fffdf5' }));
+      const l = new T3.Mesh(box(CAR_L - 0.4, 0.04, 0.16), new T3.MeshBasicMaterial({ color: new T3.Color('#fffdf5').multiplyScalar(FX ? 3 : 1) })); // FX のときは明るくして光をにじませる
       l.position.set(CAR_CX, 2.35, z); car.add(l);
     }
     const duct = new T3.Mesh(box(CAR_L, 0.08, 0.5), lam('#dcd9d0')); duct.position.set(CAR_CX, 2.33, 0); car.add(duct);
@@ -379,10 +430,10 @@
     c.fillStyle = '#1a1f1a'; c.fillRect(0, h - 22, w, 22);
   });
   const TODS = {
-    morning: { bg: '#cfe6f5', fog: '#d9ecf7', tint: '#fff4e0', ground: '#7c8471', pole: '#ffffff', hemi: '#fffaf0' },
+    morning: { bg: '#cfe6f5', fog: '#d9ecf7', tint: '#fff4e0', ground: '#7c8471', pole: '#ffffff', hemi: '#fffaf0', grade: '#fffaf2' },
     day: { bg: '#9ec9e8', fog: '#b9d6ea', tint: '#ffffff', ground: '#7c8471', pole: '#ffffff', hemi: '#ffffff' },
-    evening: { bg: '#f0a06a', fog: '#f2b48a', tint: '#ffc39a', ground: '#6e5a48', pole: '#8a6a5a', hemi: '#fff0e0' },
-    night: { bg: '#10142b', fog: '#161b36', tint: '#ffffff', ground: '#1e231e', pole: '#3a3a48', hemi: '#e8ecff', night: true },
+    evening: { bg: '#f0a06a', fog: '#f2b48a', tint: '#ffc39a', ground: '#6e5a48', pole: '#8a6a5a', hemi: '#fff0e0', grade: '#fff0dc' },
+    night: { bg: '#10142b', fog: '#161b36', tint: '#ffffff', ground: '#1e231e', pole: '#3a3a48', hemi: '#e8ecff', night: true, grade: '#f2f4ff' },
   };
   // 🪟 窓の外の景色（VIEWS）を、ほんとうに窓の外に出す（2026-12-02・本人：景色が描かれていなかった → 絵を貼ると違和感があるので、外の世界そのものを 3D で入れかえる）
   //   空（大きな球の内側）・海（水面）・富士山（円すい）・桜並木（木）・虹（半円の輪）・夕日・花火（光の粒）。太陽や虹は 1 つだけ（見ている側の窓）。夜は月夜（暗くして月）
@@ -604,9 +655,11 @@
     for (const L of outsideLayers) {
       const want = T.night ? (L.nightMap || (L.nightMap = (() => { const t = nightTex.clone(); t.needsUpdate = true; t.wrapS = T3.RepeatWrapping; t.repeat.set(3, 1); return t; })())) : L.dayMap;
       if (L.far.material.map !== want) { want.offset.x = L.far.material.map.offset.x; L.far.material.map = want; L.far.material.needsUpdate = true; }
-      L.far.material.color.set(T.tint); L.near.material.color.set(T.pole); L.ground.material.color.set(T.ground);
+      L.far.material.color.set(T.tint); if (FX && T.night) L.far.material.color.multiplyScalar(1.8); // 夜はビルの窓あかりをにじませる
+      L.near.material.color.set(T.pole); L.ground.material.color.set(T.ground);
     }
     hemi.color.set(T.hemi);
+    if (FX) FX.tint.set(T.grade || '#ffffff');
   }
   applyTod();
   // ホーム
@@ -3586,10 +3639,14 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-03', t: '🪟 景色は「眺める」ボタンでじっくり', items: [
+      '🪟 窓の外に景色が出ると「眺める」ボタン。押すと UFO・ロケット・富士山などに寄って、5 秒じっくり見られる（PC は G キー）',
+    ] },
     { d: '2026-12-02', t: '🪟 窓の外の景色が本物に！ レアな景色も', items: [
       '🌊 海・🗻 富士山・🌸 桜並木などが、窓の外にほんとうに流れてくる。景色の出ている窓のほうを見るだけで心が回復（立っていても OK）',
       '✨ めったに見られないレアな景色が 6 つ（🚀 ロケット・🐋 クジラ・🚄 新幹線・🏯 お城・🌕 満月・🛸 UFO）',
       '📷 🎖 実績の画面に「🪟 景色図鑑」。全部そろえると実績「車窓マスター」',
+      '💡 画面がきれいに：天井の明かりや夜の街の窓あかりがふわっと光る。夕方は車内もオレンジ色に',
     ] },
     { d: '2026-12-01', t: '❄ 冬のアップデート：ストーリー・年末イベント・座ってできること', items: [
       '🍻 年末イベント「忘年会の終電」（12/31 まで）。ホームの「📖 ストーリー」から',
@@ -4031,7 +4088,7 @@
   // いまの 3D の画面を写真に（文字なし）。結果を出すときに、見せ場の写真がなければこれを使う
   function rawShot() {
     try {
-      renderer.render(scene, camera);
+      draw();
       const src = renderer.domElement, k = 960 / Math.max(src.width, src.height), cv = document.createElement('canvas');
       cv.width = Math.round(src.width * k); cv.height = Math.round(src.height * k);
       cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
@@ -6595,7 +6652,7 @@
         drawLED(txt, t);
       }
     }
-    renderer.render(scene, camera);
+    draw();
     if (SHOT.pending) takeShot();
     if (VR) vrFrame();
   }
