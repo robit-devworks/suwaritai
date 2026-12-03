@@ -5236,6 +5236,7 @@
     const fr = RP.fr, want = RP.t0 + Math.max(0, Math.min(rpLen(), sec));
     let j = 0; while (j + 1 < fr.length && fr[j + 1].t <= want) j++;
     RP.i = j - 1; RP.t = fr[j].t - RP.t0; RP.nextI = -2; RP.np = null; RP.seekSkip = true; // 飛んだ先のコマは出来事（お知らせ・音）を出さない
+    viewCut = 0; viewShowT = 0; // 窓の外の景色の演出は持ちこさない
     if (RP.ended) { RP.ended = false; $('rpEnd').classList.add('hidden'); }
     $('toasts').innerHTML = ''; $('pops').innerHTML = '';
   }
@@ -6665,5 +6666,5 @@
   }
   if (document.fonts && document.fonts.ready) Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(boot); else boot();
   // テスト用
-  window.__SW = { viewNow: (k) => { VW.k = null; if (G) { viewSetup(G, k); VW.tr = 1; } }, setTod: (k) => { todForce = k; todKey = ''; applyTod(); }, get VW() { return VW; }, loopRideStart: () => loopRideStart(), get AW() { return AW; }, get humans() { return humans; }, hardTip, avatarUrl, makeName, camera, tapFace, mpTick: (dt) => { if (MP.active && G) { mpFrame(dt, performance.now() / 1000, { yaw: inp.yaw, pitch: inp.pitch }); handleEvents(G); } }, get MP() { return MP; }, playLandscape, toggleFullscreen, inp, AU, sfx, trainSpeed, VMAX, get G() { return G; }, get state() { return state; }, startGame, titleScreen, humans, profile, finishGame: () => finishGame(), get TUT() { return TUT; }, shareImg: async () => (await drawShareImage(lastResult)).toDataURL('image/jpeg', 0.9), shareText: () => shareText(lastResult), punchLine, get lastResult() { return lastResult; } };
+  window.__SW = { rpBegin: (d, o) => rpBegin(d, o), rpSeekTo: (t) => rpSeekTo(t), get RP() { return RP; }, viewNow: (k) => { VW.k = null; if (G) { viewSetup(G, k); VW.tr = 1; } }, setTod: (k) => { todForce = k; todKey = ''; applyTod(); }, get VW() { return VW; }, loopRideStart: () => loopRideStart(), get AW() { return AW; }, get humans() { return humans; }, hardTip, avatarUrl, makeName, camera, tapFace, mpTick: (dt) => { if (MP.active && G) { mpFrame(dt, performance.now() / 1000, { yaw: inp.yaw, pitch: inp.pitch }); handleEvents(G); } }, get MP() { return MP; }, playLandscape, toggleFullscreen, inp, AU, sfx, trainSpeed, VMAX, get G() { return G; }, get state() { return state; }, startGame, titleScreen, humans, profile, finishGame: () => finishGame(), get TUT() { return TUT; }, shareImg: async () => (await drawShareImage(lastResult)).toDataURL('image/jpeg', 0.9), shareText: () => shareText(lastResult), punchLine, get lastResult() { return lastResult; } };
 })();
