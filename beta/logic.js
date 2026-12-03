@@ -2666,6 +2666,12 @@
   }
 
   // ---------------------------------------------------------------- 落とし物泥棒
+  function thiefRun(g, p) { // 🏃 盗んだあと、ときどき遠くのドアへ走って逃げる（2026-12-03）
+    if (p.fleeing || !g.r.chance(0.55)) return;
+    p.fleeing = true; releaseSlot(g, p); bubble(g, p, '（ニヤリ）', 1.2);
+    const d = farDoor(g, p.x); p.state = 'walk'; p.tx = d + (p.x > d ? 0.3 : -0.3); p.tz = (p.z >= 0 ? 1 : -1) * 0.95; p.then = 'stand'; p.speed = 1.55;
+    toast(g, '🏃 泥棒が盗んで逃げ出した！', 'warn');
+  }
   function updateThief(g, p, dt) {
     if (p.state === 'ko' || p.state === 'exit' || p.state === 'gone') return;
     if (p.fleeing) {
@@ -2683,7 +2689,7 @@
         const goal = p.thiefGoal; p.thiefGoal = null;
         if (goal && goal.kind === 'pocket') {
           const v = person(g, goal.id);
-          if (v && v.state === 'seated' && v.sleep) { p.stolen++; g.stats.stolen++; v.robbedAt = g.t + g.r.range(6, 12); emit(g, { type: 'thiefSteal' }); }
+          if (v && v.state === 'seated' && v.sleep) { p.stolen++; g.stats.stolen++; v.robbedAt = g.t + g.r.range(6, 12); emit(g, { type: 'thiefSteal' }); thiefRun(g, p); }
         }
         p.thiefT = g.r.range(5, 9);
       }
@@ -2696,7 +2702,7 @@
         p.thiefGoal = null; p.thiefT = g.r.range(4, 8);
         if (it && dist2(it.x, it.z, p.x, p.z) < 0.7) {
           g.items = g.items.filter(i => i !== it); p.stolen++; g.stats.stolen++;
-          bubble(g, p, '（ひょい）', 1.2); emit(g, { type: 'thiefSteal' }); emit(g, { type: 'sfx', name: 'pick' });
+          bubble(g, p, '（ひょい）', 1.2); emit(g, { type: 'thiefSteal' }); emit(g, { type: 'sfx', name: 'pick' }); thiefRun(g, p);
         }
       } else { p.pickT = 1.6; }
       return;
@@ -3144,8 +3150,11 @@
     // 次の駅で逃げる
     p.dest = capDest(g, g.phase === 'stop' ? g.station + 1 : nextStation(g)); p.leaving = true;
     releaseSlot(g, p); const dd = nearestDoor(p.x);
-    p.state = 'walk'; p.tx = dd + (g.r() - 0.5) * 0.6; p.tz = (p.z >= 0 ? 1 : -1) * 0.95; p.then = 'stand';
+    // 🏃 盗んだら、少し離れたドアへ走って逃げる（2026-12-03・本人：逃げる悪者を増やしたい。足かけのチャンスにも）
+    const fd = farDoor(g, p.x); p.speed = 1.5;
+    p.state = 'walk'; p.tx = fd + (g.r() - 0.5) * 0.6; p.tz = (p.z >= 0 ? 1 : -1) * 0.95; p.then = 'stand';
   }
+  function farDoor(g, x) { const far = DOORS.filter((d) => Math.abs(d - x) >= 3); return far.length ? g.r.pick(far) : nearestDoor(x); }
   function punchSuri(g, p, dmgMul) {
     emit(g, { type: 'sfx', name: 'punch' }); emit(g, { type: 'hit', id: p.id });
     if (!p.loot) { // まだ何もしていない：冤罪
