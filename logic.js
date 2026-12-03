@@ -1476,10 +1476,14 @@
   function mySeat(g) { const pl = g.player; return pl.seat >= 0 ? g.seats[pl.seat] : null; }
   function seatNeighbor(g, seat, f) { return g.people.find((q) => q.state === 'seated' && q.seat >= 0 && q.seat !== seat.id && g.seats[q.seat].side === seat.side && Math.abs(g.seats[q.seat].x - seat.x) < 0.6 && (!f || f(q))); }
   function seatFront(g, seat, f) { return g.people.find((q) => q.state === 'stand' && dist2(q.x, q.z, seat.x, seat.fz) < 0.81 && (!f || f(q))); }
-  function tripTarget(g) { // 足の届く所（席の前・1m）を走って通る悪者
+  const isRunner = (q) => (q.state === 'walk' || q.state === 'exit') && !(q.stunned > 0) && ((q.role === 'thief' && q.fleeing) || (q.role === 'suri' && q.loot && (q.caught || q.leaving)) || (q.role === 'dasher' && q.then === 'sit' && !q.tripped));
+  function tripTarget(g) { // 足の届く所を走って通る悪者（2026-12-03・本人 A 案：前は席の前 1m だけで、ほとんど起きなかった → 席の左右 1.5m・通路の真ん中まで）
     const seat = mySeat(g); if (!seat) return null;
-    return g.people.find((q) => (q.state === 'walk' || q.state === 'exit') && dist2(q.x, q.z, seat.x, seat.fz) < 1.0 && !(q.stunned > 0)
-      && ((q.role === 'thief' && q.fleeing) || (q.role === 'suri' && q.loot && (q.caught || q.leaving)) || (q.role === 'dasher' && q.then === 'sit' && !q.tripped))) || null;
+    return g.people.find((q) => isRunner(q) && Math.abs(q.x - seat.x) < 1.5 && q.z * Math.sign(seat.z) > -0.15) || null;
+  }
+  function tripWarn(g) { // 逃げる悪者が近づいてきたら知らせる（1 人に 1 回）
+    const seat = mySeat(g); if (!seat) return;
+    for (const q of g.people) if (!q.tripWarned && isRunner(q) && Math.abs(q.x - seat.x) < 5 && Math.abs(q.x - seat.x) >= 1.5) { q.tripWarned = true; toast(g, '🦵 ' + (q.role === 'dasher' ? 'せっかちな人' : q.role === 'suri' ? 'スリ' : '泥棒') + 'が走ってくる！ 前を通ったら足をかけろ', 'warn'); }
   }
   function doTrip(g, p) {
     emit(g, { type: 'sfx', name: 'push' }); emit(g, { type: 'hit', id: p.id }); g.stats.trips = (g.stats.trips || 0) + 1;
@@ -1490,6 +1494,7 @@
     toast(g, '🦵 足をかけた！ 座ったまま撃退', 'good');
   }
   function seatLife(g, dt) {
+    tripWarn(g);
     const pl = g.player, seat = mySeat(g);
     if (g.bag) { // ② 預かった荷物：持ち主が降りるとき（または自分が立ったとき）に返す
       const o = person(g, g.bag.id);
@@ -2661,6 +2666,12 @@
   }
 
   // ---------------------------------------------------------------- 落とし物泥棒
+  function thiefRun(g, p) { // 🏃 盗んだあと、ときどき遠くのドアへ走って逃げる（2026-12-03）
+    if (p.fleeing || !g.r.chance(0.55)) return;
+    p.fleeing = true; releaseSlot(g, p); bubble(g, p, '（ニヤリ）', 1.2);
+    const d = farDoor(g, p.x); p.state = 'walk'; p.tx = d + (p.x > d ? 0.3 : -0.3); p.tz = (p.z >= 0 ? 1 : -1) * 0.95; p.then = 'stand'; p.speed = 1.55;
+    toast(g, '🏃 泥棒が盗んで逃げ出した！', 'warn');
+  }
   function updateThief(g, p, dt) {
     if (p.state === 'ko' || p.state === 'exit' || p.state === 'gone') return;
     if (p.fleeing) {
@@ -2678,7 +2689,7 @@
         const goal = p.thiefGoal; p.thiefGoal = null;
         if (goal && goal.kind === 'pocket') {
           const v = person(g, goal.id);
-          if (v && v.state === 'seated' && v.sleep) { p.stolen++; g.stats.stolen++; v.robbedAt = g.t + g.r.range(6, 12); emit(g, { type: 'thiefSteal' }); }
+          if (v && v.state === 'seated' && v.sleep) { p.stolen++; g.stats.stolen++; v.robbedAt = g.t + g.r.range(6, 12); emit(g, { type: 'thiefSteal' }); thiefRun(g, p); }
         }
         p.thiefT = g.r.range(5, 9);
       }
@@ -2691,7 +2702,7 @@
         p.thiefGoal = null; p.thiefT = g.r.range(4, 8);
         if (it && dist2(it.x, it.z, p.x, p.z) < 0.7) {
           g.items = g.items.filter(i => i !== it); p.stolen++; g.stats.stolen++;
-          bubble(g, p, '（ひょい）', 1.2); emit(g, { type: 'thiefSteal' }); emit(g, { type: 'sfx', name: 'pick' });
+          bubble(g, p, '（ひょい）', 1.2); emit(g, { type: 'thiefSteal' }); emit(g, { type: 'sfx', name: 'pick' }); thiefRun(g, p);
         }
       } else { p.pickT = 1.6; }
       return;
@@ -3139,8 +3150,11 @@
     // 次の駅で逃げる
     p.dest = capDest(g, g.phase === 'stop' ? g.station + 1 : nextStation(g)); p.leaving = true;
     releaseSlot(g, p); const dd = nearestDoor(p.x);
-    p.state = 'walk'; p.tx = dd + (g.r() - 0.5) * 0.6; p.tz = (p.z >= 0 ? 1 : -1) * 0.95; p.then = 'stand';
+    // 🏃 盗んだら、少し離れたドアへ走って逃げる（2026-12-03・本人：逃げる悪者を増やしたい。足かけのチャンスにも）
+    const fd = farDoor(g, p.x); p.speed = 1.5;
+    p.state = 'walk'; p.tx = fd + (g.r() - 0.5) * 0.6; p.tz = (p.z >= 0 ? 1 : -1) * 0.95; p.then = 'stand';
   }
+  function farDoor(g, x) { const far = DOORS.filter((d) => Math.abs(d - x) >= 3); return far.length ? g.r.pick(far) : nearestDoor(x); }
   function punchSuri(g, p, dmgMul) {
     emit(g, { type: 'sfx', name: 'punch' }); emit(g, { type: 'hit', id: p.id });
     if (!p.loot) { // まだ何もしていない：冤罪
