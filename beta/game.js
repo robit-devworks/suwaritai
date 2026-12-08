@@ -3639,6 +3639,10 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-08', t: '💬 乗客がよくしゃべるように・🙇 席を譲ってもらえることも', items: [
+      '💬 乗客のセリフが増えた。近くの人がときどきひとりごと（「今日も残業か…」「ガチャ爆死…」）',
+      '🙇 体力が少ないとき、優しそうな人の前に立っていると「顔色悪いですよ、どうぞ」と席を譲ってもらえることも（いい人ほど譲ってもらいやすい）',
+    ] },
     { d: '2026-12-03', t: '🪟 景色は「眺める」でじっくり・🦵 足かけしやすく', items: [
       '🪟 窓の外に景色が出ると「眺める」ボタン。押すと UFO・ロケット・富士山などに寄って、5 秒じっくり見られる（PC は G キー）',
       '🦵 盗んだ泥棒・スリが走って逃げるように。座っていても、前を通ったら足をかけて倒せる（届く範囲も広くなった）',
@@ -3797,10 +3801,10 @@
     const P = profile.story || {}, evs = evOpenList();
     const evHtml = evs.length ? '<h3 style="margin:4px 0 6px;color:#ffd447">🎉 期間限定イベント</h3>' + evs.map((S) => { const n = P[S.id] || 0; return `<button class="btn sub2 stg ev" data-st="${S.id}"><b>${S.icon} ${S.name}</b><span class="sts">${n ? storyStarsTxt(n) : 'NEW'}</span><small>${S.intro}</small><small>🎯 お題：${S.odai.label}　🏁 目標 ${S.score} 点　📅 ${+S.to.slice(0, 2)}/${+S.to.slice(3)} まで</small></button>`; }).join('') + '<h3 style="margin:10px 0 6px">📖 ストーリー</h3>' : '';
     $('storyList').innerHTML = evHtml + SW.STORY.map((S, i) => {
-      const open = i === 0 || (P[SW.STORY[i - 1].id] || 0) >= 1, n = P[S.id] || 0;
+      const open = i === 0 || BETA || (P[SW.STORY[i - 1].id] || 0) >= 1, n = P[S.id] || 0; // テスト版は全部選べる
       return open ? `<button class="btn sub2 stg" data-st="${S.id}"><b>${S.icon} ステージ${S.id}「${S.name}」</b><span class="sts">${n ? storyStarsTxt(n) : 'NEW'}</span><small>${S.intro}</small><small>🎯 お題：${S.odai.label}　🏁 目標 ${S.score} 点</small></button>`
         : `<button class="btn sub2 stg lock" disabled><b>🔒 ステージ${S.id}</b><small>前のステージをクリアすると開く</small></button>`;
-    }).join('') + '<p class="small" style="color:var(--sub)">🚧 続きのステージは準備中</p>';
+    }).join('') + (SW.STORY.length < 10 ? '<p class="small" style="color:var(--sub)">🚧 続きのステージは準備中</p>' : '');
     $('storyList').querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => startGame('story:' + b.dataset.st)));
     backTo = 'title'; show('story'); track('ストーリー：ステージを選ぶ画面');
   }
