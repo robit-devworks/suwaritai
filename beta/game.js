@@ -3639,8 +3639,9 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
-    { d: '2026-12-03', t: '🪟 景色は「眺める」ボタンでじっくり', items: [
+    { d: '2026-12-03', t: '🪟 景色は「眺める」でじっくり・🦵 足かけしやすく', items: [
       '🪟 窓の外に景色が出ると「眺める」ボタン。押すと UFO・ロケット・富士山などに寄って、5 秒じっくり見られる（PC は G キー）',
+      '🦵 盗んだ泥棒・スリが走って逃げるように。座っていても、前を通ったら足をかけて倒せる（届く範囲も広くなった）',
     ] },
     { d: '2026-12-02', t: '🪟 窓の外の景色が本物に！ レアな景色も', items: [
       '🌊 海・🗻 富士山・🌸 桜並木などが、窓の外にほんとうに流れてくる。景色の出ている窓のほうを見るだけで心が回復（立っていても OK）',
@@ -5235,6 +5236,7 @@
     const fr = RP.fr, want = RP.t0 + Math.max(0, Math.min(rpLen(), sec));
     let j = 0; while (j + 1 < fr.length && fr[j + 1].t <= want) j++;
     RP.i = j - 1; RP.t = fr[j].t - RP.t0; RP.nextI = -2; RP.np = null; RP.seekSkip = true; // 飛んだ先のコマは出来事（お知らせ・音）を出さない
+    viewCut = 0; viewShowT = 0; // 窓の外の景色の演出は持ちこさない
     if (RP.ended) { RP.ended = false; $('rpEnd').classList.add('hidden'); }
     $('toasts').innerHTML = ''; $('pops').innerHTML = '';
   }
@@ -6664,5 +6666,5 @@
   }
   if (document.fonts && document.fonts.ready) Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(boot); else boot();
   // テスト用
-  window.__SW = { viewNow: (k) => { VW.k = null; if (G) { viewSetup(G, k); VW.tr = 1; } }, setTod: (k) => { todForce = k; todKey = ''; applyTod(); }, get VW() { return VW; }, loopRideStart: () => loopRideStart(), get AW() { return AW; }, get humans() { return humans; }, hardTip, avatarUrl, makeName, camera, tapFace, mpTick: (dt) => { if (MP.active && G) { mpFrame(dt, performance.now() / 1000, { yaw: inp.yaw, pitch: inp.pitch }); handleEvents(G); } }, get MP() { return MP; }, playLandscape, toggleFullscreen, inp, AU, sfx, trainSpeed, VMAX, get G() { return G; }, get state() { return state; }, startGame, titleScreen, humans, profile, finishGame: () => finishGame(), get TUT() { return TUT; }, shareImg: async () => (await drawShareImage(lastResult)).toDataURL('image/jpeg', 0.9), shareText: () => shareText(lastResult), punchLine, get lastResult() { return lastResult; } };
+  window.__SW = { rpBegin: (d, o) => rpBegin(d, o), rpSeekTo: (t) => rpSeekTo(t), get RP() { return RP; }, viewNow: (k) => { VW.k = null; if (G) { viewSetup(G, k); VW.tr = 1; } }, setTod: (k) => { todForce = k; todKey = ''; applyTod(); }, get VW() { return VW; }, loopRideStart: () => loopRideStart(), get AW() { return AW; }, get humans() { return humans; }, hardTip, avatarUrl, makeName, camera, tapFace, mpTick: (dt) => { if (MP.active && G) { mpFrame(dt, performance.now() / 1000, { yaw: inp.yaw, pitch: inp.pitch }); handleEvents(G); } }, get MP() { return MP; }, playLandscape, toggleFullscreen, inp, AU, sfx, trainSpeed, VMAX, get G() { return G; }, get state() { return state; }, startGame, titleScreen, humans, profile, finishGame: () => finishGame(), get TUT() { return TUT; }, shareImg: async () => (await drawShareImage(lastResult)).toDataURL('image/jpeg', 0.9), shareText: () => shareText(lastResult), punchLine, get lastResult() { return lastResult; } };
 })();
