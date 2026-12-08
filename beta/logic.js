@@ -1532,7 +1532,7 @@
     for (const s of g.seats) { if (s.occ < 0) continue; const q = person(g, s.occ); if (!q || q.role || q.priority || q.state !== 'seated' || q.sleep || q.leaving || q.offered || !OFFER_TYPES[q.type]) continue; const d = Math.hypot(s.x - pl.x, s.fz - pl.z); if (d < bd) { bd = d; best = [s, q]; } }
     if (!best) return;
     const [seat, q] = best;
-    const ch = (pl.stamina < 20 ? 0.35 : 0.18) * OFFER_TYPES[q.type] * (1 + (pl.good || 0) / GOOD_MAX);
+    const ch = (pl.stamina < 20 ? 0.10 : 0.05) * OFFER_TYPES[q.type] /* 2026-12-08・本人：ちょうどよく（前は 35%・18% で数秒で座れた）。平均 10〜20 秒 */ * (1 + (pl.good || 0) / GOOD_MAX);
     if (!g.r.chance(ch)) return;
     q.offered = true; g.offerCD = g.t + 30;
     bubble(g, q, g.r.pick(OFFER_SAY), 2.2); q.expr = 'happy'; q.exprT = 3;
