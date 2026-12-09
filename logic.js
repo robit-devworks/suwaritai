@@ -301,6 +301,29 @@
     { id: 3, name: '動物園前', icon: '🐒', len: 4, villains: [], noChikan: true, boss: { 3: 'zoo' },
       intro: '今日は動物園の前を通る。…なんだか、獣くさい', how: '3 駅目で動物が乗ってくる。照準を合わせて「シッシッ」と追い払おう',
       odai: { key: 'bossClear', n: 1, label: 'ボス駅（動物園前）をクリア' }, score: 650 },
+    // 4〜10（2026-12-08・本人：一気に作る。アンケート「もっといろーーんなステージがほしい」）。1 ステージに 1 つ新しく覚えること
+    //   thieves：泥棒をかならず何人か・chikan：絡み屋がかならず出る・viewFast：窓の外の景色がよく出る・odai.key 'mindEnd'：着いたときの精神
+    { id: 4, name: '落とし物の多い路線', icon: '👜', len: 4, villains: [], noChikan: true, rules: ['items'], // 2026-12-09・本人：前の「座ったまま大活躍（足かけ）」は足をかけるのがむずかしかったので入れかえ
+      intro: '今日はなぜか、落とし物がやたら多い…', how: '落とし物を拾って、カードのヒント（服の色・特徴）の持ち主に届けよう',
+      odai: { key: 'delivered', n: 2, label: '落とし物を 2 つ届ける' }, score: 600 },
+    { id: 5, name: 'にらみの車両', icon: '👀', len: 4, villains: ['stare', 'irritate', 'grumble'], noChikan: true,
+      intro: 'なんだか今日の車両、空気が重い…', how: '心を削る乗客が乗ってくる。目を合わせない・注意する・離れる…心を守ろう',
+      odai: { key: 'mindEnd', n: 50, label: '精神を 50 以上残して着く' }, score: 650 },
+    { id: 6, name: '絡み屋の路線', icon: '🥊', len: 4, villains: [], chikan: true,
+      intro: '「この路線、絡み屋がよく出るんだよ…」', how: '絡み屋が構えたら、当たる直前にガード（🛡 パリィ）→ パンチで一撃',
+      odai: { key: 'finishers', n: 1, label: 'パリィのあとの一撃で倒す' }, score: 700 },
+    { id: 7, name: 'お年寄りの多い路線', icon: '🙏', len: 5, villains: [], noChikan: true, boost: { elderly: 25, pregnant: 3, injured: 3 },
+      intro: '病院や老人ホームの多い路線。お年寄りがたくさん乗ってくる', how: '座れたら、お年寄りや妊婦さんに席を譲ろう（早く譲ると徳が増える）',
+      odai: { key: 'gives', n: 3, label: '3 回席を譲る' }, score: 750 },
+    { id: 8, name: '海ぞいの各駅停車', icon: '🌊', len: 5, villains: [], noChikan: true, tod: 'day', viewFast: true,
+      intro: '海ぞいを走るのんびりした路線。窓の外がきれい', how: '「🪟 眺める」で窓の外の景色を見ると、心が回復する',
+      odai: { key: 'views', n: 3, label: '景色を 3 つ眺める' }, score: 700 },
+    { id: 9, name: '不良高校前', icon: '🏫', len: 5, villains: ['suri'], noChikan: true, boss: { 4: 'furyo' },
+      intro: '4 駅目は不良高校前。ヤンキーが大勢乗ってくる…', how: 'ヤンキーは注意して止める。こわい相手はケンカになるので、パリィで',
+      odai: { key: 'bossClear', n: 1, label: 'ボス駅（不良高校前）をクリア' }, score: 800 },
+    { id: 10, name: '魔王城前', icon: '👑', len: 6, villains: ['suri', 'stare'], chikan: true, boss: { 5: 'maou' },
+      intro: '…この路線の終点の手前には「車両の魔王」がいるという', how: '手下を先に倒してから魔王へ。パリィ・一撃・投げて一撃も使おう',
+      odai: { key: 'bossClear', n: 1, label: '車両の魔王を倒す' }, score: 1000 },
   ];
   // 🎉 期間限定のイベントステージ（2026-12-01・本人：年末年始）。ストーリーと同じしくみ（☆・お題）。順番に開くのではなく、期間中はいつでも遊べる（期間は game.js で見る）
   //   boost：乗ってくる人の種類を増やす・heavy：重い荷物の人の割合・tod：窓の外の時間帯（game.js）
@@ -318,7 +341,7 @@
   const storyDef = (id) => STORY.find((x) => x.id === id) || STORY_EV.find((x) => x.id === id) || null;
   function storyStars(g) { // { clear, odai, score, n }（n：☆の数。クリアしていなければ 0）
     const S = g.story && storyDef(g.story); if (!S) return null;
-    const clear = !!(g.result && g.result.cause === 'clear'), odai = (g.stats[S.odai.key] || 0) >= S.odai.n, sc = finalScore(g).total >= S.score;
+    const clear = !!(g.result && g.result.cause === 'clear'), odai = S.odai.key === 'mindEnd' ? g.player.mind >= S.odai.n : (g.stats[S.odai.key] || 0) >= S.odai.n, sc = finalScore(g).total >= S.score;
     return { clear, odai, score: sc, n: clear ? 1 + (odai ? 1 : 0) + (sc ? 1 : 0) : 0 };
   }
   function create(opts) {
@@ -381,7 +404,7 @@
     if (g.readOn && g.multi) g.players.forEach((P) => { for (const k of ['mkSits', 'mkHits', 'mkCombo', 'mkBest', 'mkGive']) P.stats[k] = P.stats[k] || 0; });
     if (g.readOn) { g.mkFree = g.mkFree || []; for (const k of ['mkSits', 'mkHits', 'mkCombo', 'mkBest', 'mkGive']) g.stats[k] = g.stats[k] || 0; }
     const SS = opts.story && storyDef(opts.story);
-    if (SS) { g.story = SS.id; g.storyLen = SS.len; g.villainKinds = SS.villains.slice(); g.noBoss = true; g.newbie = true; if (SS.noChikan) g.nextChikanCheck = 1e9; if (SS.boost) g.typeBoost = SS.boost; if (SS.heavy) g.heavyP = SS.heavy; }
+    if (SS) { g.story = SS.id; g.storyLen = SS.len; g.villainKinds = SS.villains.slice(); g.noBoss = true; g.newbie = true; if (SS.noChikan) g.nextChikanCheck = 1e9; if (SS.rules) g.rules = SS.rules.slice(); if (SS.boost) g.typeBoost = SS.boost; if (SS.heavy) g.heavyP = SS.heavy; if (SS.thieves) g.storyThief = SS.thieves; if (SS.chikan) g.storyChikan = true; if (SS.viewFast) g.viewFast = true; }
     planBoss(g);
     if (SS && SS.boss) g.bossAt = Object.assign({}, SS.boss);
     g.seenVillain = {};
@@ -1560,9 +1583,9 @@
     }
     if (g.view) { g.view.t -= dt; if (g.view.t <= 0) g.view = null; } // 駅に着いても、見られる時間のあいだは残す
     if (g.phase === 'travel' && !g.view && g.phaseT > 3) { // ⑤ 窓の外の景色（2026-12-02・本人：立っていても見られるように・見られる時間を長く。前は座っているときだけ 7 秒）
-      g.viewT = (g.viewT == null ? g.r.range(8, 20) : g.viewT) - dt;
+      g.viewT = (g.viewT == null ? g.r.range(g.viewFast ? 4 : 8, g.viewFast ? 8 : 20) : g.viewT) - dt;
       if (g.viewT <= 0) {
-        g.viewT = g.r.range(30, 50);
+        g.viewT = g.viewFast ? g.r.range(18, 26) : g.r.range(30, 50); // viewFast：景色がよく出るステージ
         const ok = (v) => (g.night ? !v.day : !v.night), rare = g.r.chance(RARE_P), pool = VIEWS.filter((v) => ok(v) && !!v.rare === rare), v = g.r.pick(pool);
         // どちらの窓に出るか：景色の場所しだい（進行方向の右か左かは毎回ランダム）。座った席では決まらない（2026-12-02・本人）。進行方向は +x、右は +z
         g.view = { k: v.k, t: 16, side: g.r.chance(0.5) ? 1 : -1 };
@@ -2508,6 +2531,7 @@
     if (!g.endless && !g.mikiwame && st >= 2 && st <= lastStation(g) - 3 && !thiefAboard && !g.jiji && (g.thiefCount || 0) < 2 && g.r.chance(g.hard ? 0.4 : 0.25) && g.boardQueue.length)
       g.boardQueue.splice(g.r.int(0, g.boardQueue.length - 1), 0, { at: 0, type: 'thief' });
     if (g.endless && !g.bossRush && st >= 2 && !thiefAboard && g.r.chance(0.3) && g.boardQueue.length) g.boardQueue.splice(0, 0, { at: 0, type: 'thief' });
+    if (g.storyThief && st >= 1 && st <= lastStation(g) - 2 && !thiefAboard && (g.thiefCount || 0) < g.storyThief && g.boardQueue.length) g.boardQueue.splice(0, 0, { at: 0, type: 'thief' }); // ストーリー：泥棒をかならず
     if (!bossBoard(g, st)) planVillains(g, st);
     g.boardQueue.forEach((q, k) => { q.at = g.phaseT + k * 0.32; });
   }
@@ -3587,7 +3611,7 @@
     g.nextChikanCheck -= dt;
     if (g.nextChikanCheck <= 0) {
       g.nextChikanCheck = g.r.range(9, 16);
-      if (g.station >= 2 && g.r.chance(g.hard ? 0.45 : 0.28)) tryStartChikan(g);
+      if (g.storyChikan ? g.station >= 1 && g.phase === 'travel' : g.station >= 2 && g.r.chance(g.hard ? 0.45 : 0.28)) tryStartChikan(g); // ストーリーで絡み屋のステージは、かならず出す
     }
     if (g.chikan) {
       const ch = g.chikan, c = person(g, ch.chikanId), v = person(g, ch.victimId);

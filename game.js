@@ -3046,6 +3046,7 @@
     if (mikiwame) addToast('👀 見極め線：様子のカードはなし。しぐさだけで降りる人を読もう。座れたら次の駅で席を譲って、また読む', 'good');
     if (bossRush) addToast('⚠ ボス駅ラッシュ：毎駅がボス駅！ 倒れるまで、いくつクリアできるか', 'warn');
     if (rkTrain >= 0) addToast('🏅 ランク線：今週の電車 No.' + (rkTrain + 1) + '。同じ電車を走った、レートの近い人と点数で勝負', 'good');
+    if (storyS) track(storyS.id > 100 ? 'イベント：' + storyS.name + '：出発' : 'ストーリー：ステージ' + storyS.id + '：出発'); // クリア率を出すため（結果の ☆ の数と比べる）
     if (storyS) { addToast((storyS.id > 100 ? '🎉 ' + storyS.icon + ' ' + storyS.name : '📖 ステージ' + storyS.id + '「' + storyS.name + '」') + '：' + storyS.intro, 'good'); setTimeout(() => { if (G && G.story === storyS.id && state === 'play') addToast('🎯 お題：' + storyS.odai.label + '　🏁 目標 ' + storyS.score + ' 点　💡 ' + storyS.how, 'info'); }, 3500); showAnn(G.ann); return; }
     if (practice) addToast('🔰 練習乗車：体力・精神は減りません。操作やボタンの位置を試すのにも（ランキングには載りません）', 'good');
     else if (mode !== 'tutorial') addToast(mode === 'daily' ? '📅 今日のダイヤ：今日はみんな同じ乗客・同じ揺れ' : 'たちっぱ線へようこそ。降りそうな人の前に立て！', 'good');
@@ -3639,6 +3640,10 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-09', t: '📖 ストーリーが 10 ステージに！', items: [
+      '📖 ストーリーに 7 ステージ追加：落とし物の多い路線・にらみの車両・絡み屋の路線・お年寄りの多い路線・海ぞいの各駅停車・不良高校前・最終ステージ「魔王城前」',
+      '☆3 をそろえて、魔王城前までたどり着こう',
+    ] },
     { d: '2026-12-08', t: '💬 乗客がよくしゃべるように・🙇 席を譲ってもらえることも', items: [
       '💬 乗客のセリフが増えた。近くの人がときどきひとりごと（「今日も残業か…」「ガチャ爆死…」）',
       '🙇 体力が少ないとき、優しそうな人の前に立っていると「顔色悪いですよ、どうぞ」と席を譲ってもらえることも（いい人ほど譲ってもらいやすい）',
@@ -3801,10 +3806,10 @@
     const P = profile.story || {}, evs = evOpenList();
     const evHtml = evs.length ? '<h3 style="margin:4px 0 6px;color:#ffd447">🎉 期間限定イベント</h3>' + evs.map((S) => { const n = P[S.id] || 0; return `<button class="btn sub2 stg ev" data-st="${S.id}"><b>${S.icon} ${S.name}</b><span class="sts">${n ? storyStarsTxt(n) : 'NEW'}</span><small>${S.intro}</small><small>🎯 お題：${S.odai.label}　🏁 目標 ${S.score} 点　📅 ${+S.to.slice(0, 2)}/${+S.to.slice(3)} まで</small></button>`; }).join('') + '<h3 style="margin:10px 0 6px">📖 ストーリー</h3>' : '';
     $('storyList').innerHTML = evHtml + SW.STORY.map((S, i) => {
-      const open = i === 0 || (P[SW.STORY[i - 1].id] || 0) >= 1, n = P[S.id] || 0;
+      const open = i === 0 || BETA || (P[SW.STORY[i - 1].id] || 0) >= 1, n = P[S.id] || 0; // テスト版は全部選べる
       return open ? `<button class="btn sub2 stg" data-st="${S.id}"><b>${S.icon} ステージ${S.id}「${S.name}」</b><span class="sts">${n ? storyStarsTxt(n) : 'NEW'}</span><small>${S.intro}</small><small>🎯 お題：${S.odai.label}　🏁 目標 ${S.score} 点</small></button>`
         : `<button class="btn sub2 stg lock" disabled><b>🔒 ステージ${S.id}</b><small>前のステージをクリアすると開く</small></button>`;
-    }).join('') + '<p class="small" style="color:var(--sub)">🚧 続きのステージは準備中</p>';
+    }).join('') + (SW.STORY.length < 10 ? '<p class="small" style="color:var(--sub)">🚧 続きのステージは準備中</p>' : '');
     $('storyList').querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => startGame('story:' + b.dataset.st)));
     backTo = 'title'; show('story'); track('ストーリー：ステージを選ぶ画面');
   }
