@@ -303,9 +303,9 @@
       odai: { key: 'bossClear', n: 1, label: 'ボス駅（動物園前）をクリア' }, score: 650 },
     // 4〜10（2026-12-08・本人：一気に作る。アンケート「もっといろーーんなステージがほしい」）。1 ステージに 1 つ新しく覚えること
     //   thieves：泥棒をかならず何人か・chikan：絡み屋がかならず出る・viewFast：窓の外の景色がよく出る・odai.key 'mindEnd'：着いたときの精神
-    { id: 4, name: '座ったまま大活躍', icon: '🦵', len: 4, villains: [], noChikan: true, thieves: 2,
-      intro: '最近この路線、泥棒が多いらしい…', how: '座っていて、逃げる泥棒が前を通ったら「🦵 足をかける」',
-      odai: { key: 'trips', n: 1, label: '座ったまま足かけで撃退' }, score: 650 },
+    { id: 4, name: '落とし物の多い路線', icon: '👜', len: 4, villains: [], noChikan: true, rules: ['items'], // 2026-12-09・本人：前の「座ったまま大活躍（足かけ）」は足をかけるのがむずかしかったので入れかえ
+      intro: '今日はなぜか、落とし物がやたら多い…', how: '落とし物を拾って、カードのヒント（服の色・特徴）の持ち主に届けよう',
+      odai: { key: 'delivered', n: 2, label: '落とし物を 2 つ届ける' }, score: 600 },
     { id: 5, name: 'にらみの車両', icon: '👀', len: 4, villains: ['stare', 'irritate', 'grumble'], noChikan: true,
       intro: 'なんだか今日の車両、空気が重い…', how: '心を削る乗客が乗ってくる。目を合わせない・注意する・離れる…心を守ろう',
       odai: { key: 'mindEnd', n: 50, label: '精神を 50 以上残して着く' }, score: 650 },
@@ -404,7 +404,7 @@
     if (g.readOn && g.multi) g.players.forEach((P) => { for (const k of ['mkSits', 'mkHits', 'mkCombo', 'mkBest', 'mkGive']) P.stats[k] = P.stats[k] || 0; });
     if (g.readOn) { g.mkFree = g.mkFree || []; for (const k of ['mkSits', 'mkHits', 'mkCombo', 'mkBest', 'mkGive']) g.stats[k] = g.stats[k] || 0; }
     const SS = opts.story && storyDef(opts.story);
-    if (SS) { g.story = SS.id; g.storyLen = SS.len; g.villainKinds = SS.villains.slice(); g.noBoss = true; g.newbie = true; if (SS.noChikan) g.nextChikanCheck = 1e9; if (SS.boost) g.typeBoost = SS.boost; if (SS.heavy) g.heavyP = SS.heavy; if (SS.thieves) g.storyThief = SS.thieves; if (SS.chikan) g.storyChikan = true; if (SS.viewFast) g.viewFast = true; }
+    if (SS) { g.story = SS.id; g.storyLen = SS.len; g.villainKinds = SS.villains.slice(); g.noBoss = true; g.newbie = true; if (SS.noChikan) g.nextChikanCheck = 1e9; if (SS.rules) g.rules = SS.rules.slice(); if (SS.boost) g.typeBoost = SS.boost; if (SS.heavy) g.heavyP = SS.heavy; if (SS.thieves) g.storyThief = SS.thieves; if (SS.chikan) g.storyChikan = true; if (SS.viewFast) g.viewFast = true; }
     planBoss(g);
     if (SS && SS.boss) g.bossAt = Object.assign({}, SS.boss);
     g.seenVillain = {};
