@@ -462,7 +462,7 @@
       const glint = canvasTex(512, 512, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 420; i++) { const y = Math.random() * h; c.fillRect(Math.random() * w, y, 4 + Math.random() * 14 * (1 - y / h * 0.5), 1.5); } });
       glint.wrapS = glint.wrapT = T3.RepeatWrapping; glint.repeat.set(8, 4);
       const gl = new T3.Mesh(new T3.PlaneGeometry(420, 200), new T3.MeshBasicMaterial({ map: glint, transparent: true, opacity: 0.55, fog: false, depthWrite: false }));
-      gl.rotation.x = -Math.PI / 2; gl.position.set(0, -0.88, 104); g.add(gl); P.glint = glint;
+      gl.rotation.x = -Math.PI / 2; gl.position.set(0, -0.88, 104); g.add(gl); P.glint = glint; P.focus = new T3.Object3D(); P.focus.position.set(0, 1, 55); g.add(P.focus); // 見どころ：水平線のあたり
       const sand = new T3.Mesh(new T3.PlaneGeometry(420, 4), keep(vLam('#e6d3a0'))); sand.rotation.x = -Math.PI / 2; sand.position.set(0, -0.86, 5.5); g.add(sand);
       for (let i = 0; i < 3; i++) { const isl = new T3.Mesh(new T3.SphereGeometry(1, 16, 8, 0, TAU, 0, Math.PI / 2), keep(vLam('#4f7a5a'))); isl.scale.set(14 + i * 6, 4 + i * 2, 8); isl.position.set(-60 + i * 55, -0.9, 150 + i * 10); g.add(isl); P.movers.push({ o: isl, k: 0.02 }); }
     } else if (k === 'fuji') {
@@ -480,11 +480,12 @@
         for (let j = 0; j < 6; j++) { const b = new T3.Mesh(new T3.SphereGeometry(1, 14, 10), pinks[(i + j) % 3]); const a = j / 6 * TAU; b.scale.setScalar(1.3 + (j % 3) * 0.35); b.position.set(Math.cos(a) * 1.3, 2.6 + (j % 2) * 0.8, Math.sin(a) * 1.0); t.add(b); }
         t.position.set(-60 + i * 7, -1, z); t.scale.setScalar(0.85 + (i % 3) * 0.15); g.add(t); P.movers.push({ o: t, k: 0.6, wrap: 126 });
       }
+      P.focus = new T3.Object3D(); P.focus.position.set(0, 2.5, 18); g.add(P.focus); // 見どころ：桜並木
       for (let i = 0; i < 4; i++) { const hl = new T3.Mesh(new T3.SphereGeometry(1, 16, 8, 0, TAU, 0, Math.PI / 2), keep(vLam('#6f9a58'))); hl.scale.set(30, 7, 12); hl.position.set(-90 + i * 60, -1, 90); g.add(hl); P.movers.push({ o: hl, k: 0.1, wrap: 120 }); }
     } else if (k === 'rainbow') {
       const field = new T3.Mesh(new T3.PlaneGeometry(420, 120), keep(vLam('#7f9f62'))); field.rotation.x = -Math.PI / 2; field.position.set(0, -1.05, 66); g.add(field);
       const cols = ['#ff4b4b', '#ff9b3d', '#ffe14a', '#5fdc6a', '#4aa8ff', '#5a5ae0', '#a65ee0'];
-      cols.forEach((col, i) => { const ring = new T3.Mesh(new T3.TorusGeometry(42 - i * 1.3, 0.7, 6, 96, Math.PI), new T3.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.42, fog: false, depthWrite: false })); ring.position.set(0, -6, 140); g.add(ring); P.movers.push({ o: ring, k: 0.01 }); });
+      cols.forEach((col, i) => { const ring = new T3.Mesh(new T3.TorusGeometry(42 - i * 1.3, 0.7, 6, 96, Math.PI), new T3.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.42, fog: false, depthWrite: false })); ring.position.set(0, -6, 140); g.add(ring); P.movers.push({ o: ring, k: 0.01 }); }); P.focus = new T3.Object3D(); P.focus.position.set(0, 18, 140); g.add(P.focus); // 見どころ：虹のてっぺん
       for (let i = 0; i < 6; i++) { const hl = new T3.Mesh(new T3.SphereGeometry(1, 16, 8, 0, TAU, 0, Math.PI / 2), keep(vLam(i % 2 ? '#5f8a4e' : '#6f9a58'))); hl.scale.set(20, 6, 10); hl.position.set(-90 + i * 36, -1, 70); g.add(hl); P.movers.push({ o: hl, k: 0.12, wrap: 110 }); }
     } else if (k === 'sunset') {
       const sun = new T3.Sprite(new T3.SpriteMaterial({ map: glowTex('#fff3c4', 'rgba(255,170,90,.55)'), fog: false, depthWrite: false })); sun.scale.set(46, 46, 1); sun.position.set(0, 20, 170); g.add(sun); P.focus = sun; P.movers.push({ o: sun, k: 0.005 });
@@ -496,7 +497,7 @@
       const sl = canvasTex(1024, 128, (c, w, h) => { c.clearRect(0, 0, w, h); let x = 0; while (x < w) { const bw = 14 + Math.random() * 40, bh = 20 + Math.random() * 90; c.fillStyle = '#10131f'; c.fillRect(x, h - bh, bw, bh); for (let yy = h - bh + 4; yy < h - 4; yy += 7) for (let xx = x + 3; xx < x + bw - 4; xx += 6) if (Math.random() < 0.35) { c.fillStyle = '#ffd98a'; c.fillRect(xx, yy, 2, 3); } x += bw + Math.random() * 6; } });
       sl.wrapS = T3.RepeatWrapping; sl.repeat.set(2, 1);
       const sky2 = new T3.Mesh(new T3.PlaneGeometry(300, 22), new T3.MeshBasicMaterial({ map: sl, transparent: true, fog: false, depthWrite: false })); sky2.position.set(0, 8, 70); sky2.rotation.y = Math.PI; g.add(sky2); P.skyline = sl;
-      P.bursts = []; P.nextT = 0; P.dot = new T3.SphereGeometry(0.7, 6, 4);
+      P.bursts = []; P.nextT = 0; P.dot = new T3.SphereGeometry(0.7, 6, 4); P.focus = new T3.Object3D(); P.focus.position.set(0, 15, 60); g.add(P.focus); // 見どころ：花火の上がるあたり
     } else vRare(k, g, P, keep);
     return P;
   }
@@ -571,8 +572,8 @@
       const dome = new T3.Mesh(new T3.SphereGeometry(2.2, 20, 10, 0, TAU, 0, Math.PI / 2), new T3.MeshBasicMaterial({ color: '#8fe8ff', transparent: true, opacity: 0.7, fog: false })); dome.position.y = 0.8; u.add(dome);
       const lights = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, l = new T3.Mesh(new T3.SphereGeometry(0.35, 8, 6), new T3.MeshBasicMaterial({ color: ['#ff4b4b', '#ffe14a', '#5fdc6a'][i % 3], fog: false })); l.position.set(Math.cos(a) * 5.6, -0.2, Math.sin(a) * 5.6); u.add(l); lights.push(l); }
       const beam = new T3.Mesh(new T3.ConeGeometry(5, 16, 24, 1, true), new T3.MeshBasicMaterial({ color: '#c8ffb0', transparent: true, opacity: 0.22, fog: false, depthWrite: false, side: T3.DoubleSide })); beam.position.y = -8; u.add(beam);
-      u.position.set(0, 12, 45); g.add(u); P.focus = u;
-      P.anim = (dt) => { P.t = (P.t || 0) + dt; const t = P.t; u.position.y = 12 + Math.sin(t * 2) * 0.8; u.position.x = Math.sin(t * 0.7) * 6 + (t % 5 > 4.6 ? (t % 5 - 4.6) * 30 : 0); u.rotation.y += dt * 1.5; lights.forEach((l, i) => { l.visible = Math.floor(t * 6 + i) % 3 !== 0; }); beam.material.opacity = 0.15 + Math.abs(Math.sin(t * 3)) * 0.15; };
+      u.position.set(0, 9, 45); g.add(u); P.focus = u;
+      P.anim = (dt) => { P.t = (P.t || 0) + dt; const t = P.t; u.position.y = 9 + Math.sin(t * 2) * 0.8; u.position.x = Math.sin(t * 0.7) * 6 + (t % 5 > 4.6 ? (t % 5 - 4.6) * 30 : 0); u.rotation.y += dt * 1.5; lights.forEach((l, i) => { l.visible = Math.floor(t * 6 + i) % 3 !== 0; }); beam.material.opacity = 0.15 + Math.abs(Math.sin(t * 3)) * 0.15; };
     }
   }
   function fireBurst(P) {
@@ -583,7 +584,7 @@
   }
   function sfxSoft() { try { if (AU.ctx && AU.on) tone(90, 0.25, 'sine', 0.05); } catch (e) { } }
   // 切りかえはパッとではなく、景色が前から流れてきて、ビル群はうしろへ流れていく（2026-12-02・本人）。VW.tr：0（ビル群）〜1（景色）
-  const VW_D = 40, VW_SEC = 3; // 3 秒かけて、ビル群がうすれながらうしろへ流れ、景色が濃くなりながら前から流れてくる
+  const VW_D = 40, VW_SEC = 3; const _vp = new T3.Vector3(), _vp2 = new T3.Vector3(), _ray = new T3.Raycaster(); // 3 秒かけて、ビル群がうすれながらうしろへ流れ、景色が濃くなりながら前から流れてくる
   function viewSetup(g, k) {
     const pl = g.player, s = pl.seat >= 0 ? g.seats[pl.seat] : null;
     VW.side = g.view && g.view.side ? g.view.side : s ? -s.side : (Math.cos(pl.yaw) < 0 ? 1 : -1); // 景色の出る側の窓（logic.js が決める）
@@ -616,6 +617,19 @@
     const fx = VW.dir > 0 ? -e * VW_D : e * VW_D;
     for (const L of outsideLayers) { const on = L.s === VW.side; L.far.position.x = on ? fx : 0; L.far.material.opacity = on ? 1 - e : 1; L.far.visible = !on || e < 0.999; } // 景色が出る側の窓だけ
     sky.material.opacity = e;
+    // 👀 見た判定（2026-12-10・本人：ボタンなし・きびしく）：切りかわりきっていて、見どころ（P.focus）が画面の中（ふちから 15% より内側）に 1.5 秒映っていたら見た
+    if (g.view && !g.view.seen && VW.dir > 0 && VW.tr > 0.95 && P0.focus && !RP.active && state === 'play') {
+      P0.focus.getWorldPosition(_vp); _vp.project(camera);
+      let on = _vp.z < 1 && Math.abs(_vp.x) < 0.85 && Math.abs(_vp.y) < 0.85;
+      if (on) { // 車両の壁や柱にかくれていないか（カメラから見どころへ線を引く。透けているもの＝窓ガラスはぶつからない）。重いので 0.2 秒ごと
+        VW.rayT = (VW.rayT || 0) - dt;
+        if (VW.rayT <= 0) { VW.rayT = 0.2; P0.focus.getWorldPosition(_vp2); const o = camera.position, dir = _vp2.clone().sub(o), dist = dir.length(); _ray.set(o, dir.normalize()); _ray.far = dist; _ray.camera = camera;
+          VW.clear = !_ray.intersectObject(car, true).some((h) => h.object.visible && h.object.material && !(h.object.material.transparent && h.object.material.opacity < 0.95)); }
+        on = !!VW.clear;
+      }
+      VW.look = on ? (VW.look || 0) + dt : Math.max(0, (VW.look || 0) - dt * 0.5);
+      if (VW.look >= 1.5) { VW.look = 0; inp.gaze = true; }
+    } else VW.look = 0;
     for (const m of P0.fadeMats) m.opacity = (m.userData.op0 == null ? 1 : m.userData.op0) * e;
     const k = VW.k;
     const P = VW.parts[k], v = trainSpeed(g);
@@ -1589,7 +1603,6 @@
       L.far.material.map.offset.x = sgn * trainPos * 0.0016;
     }
     viewTick(g, dt);
-    { const on = !!(g.view && !g.view.seen && !g.over && state === 'play' && !RP.active && !(MP.active)); if (on !== hud.gaze) { hud.gaze = on; $('bGaze').classList.toggle('hidden', !on); } } // 🪟 眺めるボタン
     if (BETA && g.viewT > 6 && !g.view) g.viewT = 6; // 🧪 テスト版：座っていると 6 秒ごとに景色（確かめやすく）
     for (const L of outsideLayers) {
       const sgn = L.s > 0 ? -1 : 1;
@@ -1831,7 +1844,6 @@
     if (e.code === 'KeyF' && !e.repeat) punchDown();
     if (e.code === 'Space') { if (!e.repeat) inp.bracePressed = true; e.preventDefault(); }
     if (e.code === 'KeyQ') inp.fakeSleep = true;
-    if (e.code === 'KeyG') inp.gaze = true; // 🪟 眺める
     if (e.code === 'KeyV' && state === 'play') $('tpvBtn').click(); // V：1人称／3人称
     if (e.code === 'KeyR' && state === 'play') turnBack();
     if (/^Digit[1-7]$/.test(e.code) && SLOT[+e.code.slice(5) - 1] != null) inp.skill = SLOT[+e.code.slice(5) - 1];
@@ -2567,7 +2579,7 @@
         }
         case 'seatFree': { const s = g.seats[e.id]; if (s && Math.hypot(s.x - g.player.x, s.fz - g.player.z) < 3.5) sfx('free'); break; }
         case 'view': { // 🪟 窓の外の景色（座っているとき）
-          viewShowK = e.k; viewShowT = 6; viewCut = 5; if (VW.k === e.k) VW.tr = 1; // 🪟 眺める：5 秒、窓ぎわから景色を映す（レアはその景色に寄る）。見たあとも少し窓の外に残す
+          viewShowK = e.k; viewShowT = 6; // 2026-12-10・本人：「眺める」ボタンをなくした（窓ぎわからのカメラもなし）。見どころが画面に映っていたら見たことになる（viewTick） // 🪟 眺める：5 秒、窓ぎわから景色を映す（レアはその景色に寄る）。見たあとも少し窓の外に残す
           const v = $('viewFx'); v.querySelector('b').textContent = e.icon; v.querySelector('span').textContent = e.text; v.classList.add('on'); clearTimeout(v._t); v._t = setTimeout(() => v.classList.remove('on'), 2600);
           profile.views = profile.views || {}; const nw = !profile.views[e.k]; profile.views[e.k] = 1; saveProfile();
           addToast((e.rare ? '✨ レアな景色！ ' : '🪟 ') + e.text + (e.rare ? '（精神+25・体力+10）' : '（精神+12）') + (nw ? '　📷 景色図鑑 ' + Object.keys(profile.views).filter((k) => SW.VIEWS.some((v) => v.k === k)).length + ' / ' + SW.VIEWS.length : ''), 'good'); track('景色を見た：' + e.k); if (e.rare && G) addMoment(400, e.icon + ' レアな景色「' + (SW.VIEWS.find((v) => v.k === e.k) || {}).name + '」を見た'); break;
@@ -3046,6 +3058,7 @@
     if (mikiwame) addToast('👀 見極め線：様子のカードはなし。しぐさだけで降りる人を読もう。座れたら次の駅で席を譲って、また読む', 'good');
     if (bossRush) addToast('⚠ ボス駅ラッシュ：毎駅がボス駅！ 倒れるまで、いくつクリアできるか', 'warn');
     if (rkTrain >= 0) addToast('🏅 ランク線：今週の電車 No.' + (rkTrain + 1) + '。同じ電車を走った、レートの近い人と点数で勝負', 'good');
+    if (storyS) track(storyS.id > 100 ? 'イベント：' + storyS.name + '：出発' : 'ストーリー：ステージ' + storyS.id + '：出発'); // クリア率を出すため（結果の ☆ の数と比べる）
     if (storyS) { addToast((storyS.id > 100 ? '🎉 ' + storyS.icon + ' ' + storyS.name : '📖 ステージ' + storyS.id + '「' + storyS.name + '」') + '：' + storyS.intro, 'good'); setTimeout(() => { if (G && G.story === storyS.id && state === 'play') addToast('🎯 お題：' + storyS.odai.label + '　🏁 目標 ' + storyS.score + ' 点　💡 ' + storyS.how, 'info'); }, 3500); showAnn(G.ann); return; }
     if (practice) addToast('🔰 練習乗車：体力・精神は減りません。操作やボタンの位置を試すのにも（ランキングには載りません）', 'good');
     else if (mode !== 'tutorial') addToast(mode === 'daily' ? '📅 今日のダイヤ：今日はみんな同じ乗客・同じ揺れ' : 'たちっぱ線へようこそ。降りそうな人の前に立て！', 'good');
@@ -3639,6 +3652,10 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-09', t: '📖 ストーリーが 10 ステージに！', items: [
+      '📖 ストーリーに 7 ステージ追加：落とし物の多い路線・にらみの車両・絡み屋の路線・お年寄りの多い路線・海ぞいの各駅停車・不良高校前・最終ステージ「魔王城前」',
+      '☆3 をそろえて、魔王城前までたどり着こう',
+    ] },
     { d: '2026-12-08', t: '💬 乗客がよくしゃべるように・🙇 席を譲ってもらえることも', items: [
       '💬 乗客のセリフが増えた。近くの人がときどきひとりごと（「今日も残業か…」「ガチャ爆死…」）',
       '🙇 体力が少ないとき、優しそうな人の前に立っていると「顔色悪いですよ、どうぞ」と席を譲ってもらえることも（いい人ほど譲ってもらいやすい）',
@@ -3880,8 +3897,6 @@
   $('bRank').addEventListener('click', () => { backTo = 'title'; show('rank'); setRankTab(rankTab); track('ランキングを開いた'); });
   $('tpvBtn').addEventListener('click', () => { TPVP = !TPVP; profile.tpvP = TPVP ? 1 : 0; saveProfile(); camYaw = null; $('tpvBtn').textContent = TPVP ? '👁' : '🎥'; addToast(TPVP ? '🎥 3人称にした（もう一度押すと 1人称）' : '👁 1人称にもどした', 'info'); track(TPVP ? '遊ぶとき3人称にした' : '遊ぶとき1人称にもどした'); });
   $('tpvBtn').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
-  $('bGaze').addEventListener('click', (e) => { e.stopPropagation(); inp.gaze = true; });
-  $('bGaze').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
   $('tpvBtn').textContent = profile.tpvP ? '👁' : '🎥';
   $('pauseBtn').addEventListener('click', () => pause());
   $('pauseBtn').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });

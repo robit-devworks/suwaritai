@@ -1591,7 +1591,7 @@
         g.view = { k: v.k, t: 16, side: g.r.chance(0.5) ? 1 : -1 };
         const pl = g.player, sd = g.view.side, rz = -Math.sin(pl.yaw) * sd, fz = -Math.cos(pl.yaw) * sd; // 自分から見て、どの窓か
         const where = seat ? (seat.side === sd ? 'うしろの窓' : '向かいの窓') : rz > 0.4 ? '右の窓' : rz < -0.4 ? '左の窓' : fz > 0 ? '前の窓' : 'うしろの窓';
-        toast(g, v.icon + ' ' + where + 'の外に何か見える…（🪟 眺める）', 'info');
+        toast(g, v.icon + ' ' + where + 'の外に何か見える…（見ると心が回復）', 'info');
       }
     }
     if (!seat) { g.seatEvT = Math.max(g.seatEvT || 0, 10); offerTick(g, dt); return; }
