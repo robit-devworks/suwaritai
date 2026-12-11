@@ -231,6 +231,7 @@
     { id: 'speaker', name: '静かな車内', desc: '迷惑YouTuberのスピーカーを壊す' },
     { id: 'brawl', name: '逆ギレ返し', desc: '逆ギレして向かってきた人を返り討ちにする' },
     { id: 'bagthrow', name: 'かばん投げ', desc: '席に置かれたかばんをぶん投げる', hidden: 1 },
+    { id: 'story_hero', name: '車両の英雄', desc: 'ストーリーのステージ 10「魔王城前」をクリアする' },
   ];
 
   // ---------------------------------------------------------------- 乱数
@@ -293,33 +294,33 @@
   //   1 ステージは短く（3〜4 駅）、1 ステージに 1 つのテーマ。☆1：クリア（倒れずに着く）・☆2：お題・☆3：目標スコア（クリアしたときだけ数える）
   const STORY = [
     { id: 1, name: '月曜の朝', icon: '🌅', len: 3, villains: [], noChikan: true,
-      intro: '月曜の朝。今日こそ座って会社まで行きたい…', how: '降りそうな人（様子のカード）の前に立って、空いたら座ろう',
+      intro: '月曜の朝。今日こそ座って会社まで行きたい…（ぼくは毎朝、座れない会社員）', after: '座れた。…この感動、だれかに伝えたい', how: '降りそうな人（様子のカード）の前に立って、空いたら座ろう',
       odai: { key: 'sits', n: 2, label: '2 回座る' }, score: 550 },
     { id: 2, name: 'スリにご用心', icon: '👛', len: 4, villains: ['suri'], noChikan: true,
-      intro: '「最近この路線、スリが出るらしいよ」…となりの人のひそひそ声', how: '人のかばんに手をのばす人がいたら、照準を合わせてパンチ（何もしていない人を殴ると冤罪）',
+      intro: '「最近この路線、スリが出るらしいよ」…となりの人のひそひそ声', after: 'スリを捕まえたら、車内から拍手。…え、ぼく？', how: '人のかばんに手をのばす人がいたら、照準を合わせてパンチ（何もしていない人を殴ると冤罪）',
       odai: { key: 'suriKO', n: 1, label: 'スリを撃退する' }, score: 650 },
     { id: 3, name: '動物園前', icon: '🐒', len: 4, villains: [], noChikan: true, boss: { 3: 'zoo' },
-      intro: '今日は動物園の前を通る。…なんだか、獣くさい', how: '3 駅目で動物が乗ってくる。照準を合わせて「シッシッ」と追い払おう',
+      intro: '今日は動物園の前を通る。…なんだか、獣くさい', after: '次の日の新聞のすみに「車内の猿を追い払った会社員」。…ぼくのことだ', how: '3 駅目で動物が乗ってくる。照準を合わせて「シッシッ」と追い払おう',
       odai: { key: 'bossClear', n: 1, label: 'ボス駅（動物園前）をクリア' }, score: 650 },
     // 4〜10（2026-12-08・本人：一気に作る。アンケート「もっといろーーんなステージがほしい」）。1 ステージに 1 つ新しく覚えること
     //   thieves：泥棒をかならず何人か・chikan：絡み屋がかならず出る・viewFast：窓の外の景色がよく出る・odai.key 'mindEnd'：着いたときの精神
     { id: 4, name: '落とし物の多い路線', icon: '👜', len: 4, villains: [], noChikan: true, rules: ['items'], // 2026-12-09・本人：前の「座ったまま大活躍（足かけ）」は足をかけるのがむずかしかったので入れかえ
-      intro: '今日はなぜか、落とし物がやたら多い…', how: '落とし物を拾って、カードのヒント（服の色・特徴）の持ち主に届けよう',
+      intro: '今日はなぜか、落とし物がやたら多い…', after: '届けた人に「あなた、新聞の人！」と言われた。ちょっと有名になってきた', how: '落とし物を拾って、カードのヒント（服の色・特徴）の持ち主に届けよう',
       odai: { key: 'delivered', n: 2, label: '落とし物を 2 つ届ける' }, score: 600 },
     { id: 5, name: 'にらみの車両', icon: '👀', len: 4, villains: ['stare', 'irritate', 'grumble'], noChikan: true,
-      intro: 'なんだか今日の車両、空気が重い…', how: '心を削る乗客が乗ってくる。目を合わせない・注意する・離れる…心を守ろう',
+      intro: '最近、だれかに見られている気がする…今日の車両、空気が重い', after: 'ずっと見ていたのは、うわさを聞いたファンだった。…サインを求められた', how: '心を削る乗客が乗ってくる。目を合わせない・注意する・離れる…心を守ろう',
       odai: { key: 'mindEnd', n: 50, label: '精神を 50 以上残して着く' }, score: 650 },
     { id: 6, name: '絡み屋の路線', icon: '🥊', len: 4, villains: [], chikan: true,
-      intro: '「この路線、絡み屋がよく出るんだよ…」', how: '絡み屋が構えたら、当たる直前にガード（🛡 パリィ）→ パンチで一撃',
+      intro: '「絡み屋の兄貴分が、あんたを探してるぜ」', after: '倒した絡み屋がつぶやいた。「…覚えてろ。魔王様に言いつけてやる」', how: '絡み屋が構えたら、当たる直前にガード（🛡 パリィ）→ パンチで一撃',
       odai: { key: 'finishers', n: 1, label: 'パリィのあとの一撃で倒す' }, score: 700 },
     { id: 7, name: 'お年寄りの多い路線', icon: '🙏', len: 5, villains: [], noChikan: true, boost: { elderly: 25, pregnant: 3, injured: 3 },
-      intro: '病院や老人ホームの多い路線。お年寄りがたくさん乗ってくる', how: '座れたら、お年寄りや妊婦さんに席を譲ろう（早く譲ると徳が増える）',
+      intro: '病院や老人ホームの多い路線。今日はゆっくり行こう', after: 'おばあちゃんに「魔王城前には気をつけなさい」と言われた。…魔王って、本当にいるの？', how: '座れたら、お年寄りや妊婦さんに席を譲ろう（早く譲ると徳が増える）',
       odai: { key: 'gives', n: 3, label: '3 回席を譲る' }, score: 750 },
     { id: 8, name: '海ぞいの各駅停車', icon: '🌊', len: 5, villains: [], noChikan: true, tod: 'day', viewFast: true,
-      intro: '海ぞいを走るのんびりした路線。窓の外がきれい', how: '「🪟 眺める」で窓の外の景色を見ると、心が回復する',
+      intro: '今日は休み。海ぞいの各駅停車で、ひと息つこう', after: '窓の外がきれいだった。…でも明日は、魔王の路線', how: '窓の外に何か見えたら、そちらを向いてしばらく見よう。心が回復する',
       odai: { key: 'views', n: 3, label: '景色を 3 つ眺める' }, score: 700 },
     { id: 9, name: '不良高校前', icon: '🏫', len: 5, villains: ['suri'], noChikan: true, boss: { 4: 'furyo' },
-      intro: '4 駅目は不良高校前。ヤンキーが大勢乗ってくる…', how: 'ヤンキーは注意して止める。こわい相手はケンカになるので、パリィで',
+      intro: '4 駅目は不良高校前。魔王の子分たちが集まる駅らしい…', after: '改心したヤンキーが言った。「魔王はこの先です、兄貴」', how: 'ヤンキーは注意して止める。こわい相手はケンカになるので、パリィで',
       odai: { key: 'bossClear', n: 1, label: 'ボス駅（不良高校前）をクリア' }, score: 800 },
     { id: 10, name: '魔王城前', icon: '👑', len: 6, villains: ['suri', 'stare'], chikan: true, boss: { 5: 'maou' },
       intro: '…この路線の終点の手前には「車両の魔王」がいるという', how: '手下を先に倒してから魔王へ。パリィ・一撃・投げて一撃も使おう',
@@ -338,6 +339,9 @@
       intro: 'あけましておめでとう。初詣に向かう人で、電車は大混雑！', how: '3 駅目は「初詣の神社前」。晴れ着の人で超満員。体力を 40 以上残して耐えろ',
       odai: { key: 'bossClear', n: 1, label: '初詣の神社前で体力 40 以上残す' }, score: 650 },
   ];
+  // 📖 ストーリーのお話（2026-12-11・本人：案 2）：毎朝座れない会社員が、車内のトラブルを片づけるうちに「あの車両のヒーロー」とうわさされていく。
+  //   intro：始める前・after：クリア（☆1 以上）したあとの結果の画面・STORY_END：ステージ 10 をはじめてクリアしたときのエンディング（game.js の storyEnding）
+  const STORY_END = ['車両の魔王は、ひざをついた。', '「…ワシも、ただ座りたかっただけなんじゃ」', '魔王は立ち上がって、席をゆずってくれた。', 'ぼくは、そっと腰をおろした。', '…やっと、座れた。', 'あしたも、この電車に乗る。'];
   const storyDef = (id) => STORY.find((x) => x.id === id) || STORY_EV.find((x) => x.id === id) || null;
   function storyStars(g) { // { clear, odai, score, n }（n：☆の数。クリアしていなければ 0）
     const S = g.story && storyDef(g.story); if (!S) return null;
@@ -3667,6 +3671,7 @@
     const has = id => profile && profile.ach && profile.ach[id];
     const add = id => { if (!has(id) && !out.includes(id)) out.push(id); };
     if (s.sits > 0) add('first_sit');
+    if (g.story === 10 && clear) add('story_hero');
     { const seen = Object.assign({}, profile && profile.views); for (const k of s.viewKeys || []) seen[k] = 1; // 景色図鑑
       if (VIEWS.filter((v) => !v.rare).every((v) => seen[v.k])) add('shasou'); if (VIEWS.some((v) => v.rare && seen[v.k])) add('shasou_rare'); }
     if (s.quickSits >= 5) add('quick5');
@@ -3816,6 +3821,6 @@
     DAILY_RULES, dailyRule, hasRule, saveGame, loadGame,
     teamScore, reviveCost,
     CPU_LV, styleLv, styleParse, guestOn, boardEta, create, update, updateMulti, movePlayer, ghostStep, ghostMove, dropPlayer, botInput, finalScoreOf, standings, setCtx, PID, finalScore, checkAchievements, observe, stationName, nextStation, lastStation, person, titleFor, skillCost, rng,
-    KO_PTS, REPORT_T, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { warmup, pickType, say, seatLife, seatPrompt, tripTarget, doTrip, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
+    KO_PTS, REPORT_T, STORY_END, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { warmup, pickType, say, seatLife, seatPrompt, tripTarget, doTrip, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
   };
 });

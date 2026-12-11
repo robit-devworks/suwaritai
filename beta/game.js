@@ -3814,6 +3814,19 @@
   // 🎉 期間限定のイベントステージ：期間中だけ出す（claude.ai のお試し版と ?event=all は全部）
   function evOpen(S, d) { const md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return S.from <= S.to ? md >= S.from && md <= S.to : md >= S.from || md <= S.to; }
   function evOpenList() { const all = BETA || /[?&]event=all\b/.test(location.search) || (window.claude && window.claude.use); return SW.STORY_EV.filter((S) => all || evOpen(S, new Date())); }
+  // 🎬 ストーリーのエンディング（2026-12-11・本人：案 2）。ステージ 10 をはじめてクリアしたら自動で、そのあとは結果の画面のボタンから
+  function storyEnding(first) {
+    let el = $('storyEnd'); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'storyEnd';
+    el.innerHTML = '<div class="seBox">' + SW.STORY_END.map((t, i) => `<p style="animation-delay:${0.4 + i * 1.6}s">${esc(t)}</p>`).join('')
+      + `<div class="seRoll" style="animation-delay:${0.6 + SW.STORY_END.length * 1.6}s"><h2>スワリタイ！</h2><b>🏅 称号「車両の英雄」</b><span>つくった人　ROBIT</span><span>あそんでくれて ありがとう</span><button class="btn main" id="seClose">とじる</button></div></div>`;
+    document.body.appendChild(el);
+    const close = () => el.remove();
+    $('seClose').onclick = close;
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('.seBox') && !e.target.closest('button')) el.classList.add('fast'); });
+    if (first) sfx('clear');
+    track(first ? 'ストーリー：エンディング' : 'ストーリー：エンディングをもう一度');
+  }
   function storyScreen() {
     const P = profile.story || {}, evs = evOpenList();
     const evHtml = evs.length ? '<h3 style="margin:4px 0 6px;color:#ffd447">🎉 期間限定イベント</h3>' + evs.map((S) => { const n = P[S.id] || 0; return `<button class="btn sub2 stg ev" data-st="${S.id}"><b>${S.icon} ${S.name}</b><span class="sts">${n ? storyStarsTxt(n) : 'NEW'}</span><small>${S.intro}</small><small>🎯 お題：${S.odai.label}　🏁 目標 ${S.score} 点　📅 ${+S.to.slice(0, 2)}/${+S.to.slice(3)} まで</small></button>`; }).join('') + '<h3 style="margin:10px 0 6px">📖 ストーリー</h3>' : '';
@@ -4019,8 +4032,11 @@
       $('rText').innerHTML = `<b>${S.id > 100 ? '🎉 ' + S.icon + ' ' + esc(S.name) : '📖 ステージ' + S.id + '「' + esc(S.name) + '」'}</b><div class="stStars">${storyStarsTxt(st.n)}</div>`
         + `<span class="stChk">${st.clear ? '✅' : '⬜'} ☆1 クリア（倒れずに着く）<br>${st.odai && st.clear ? '✅' : '⬜'} ☆2 お題：${esc(S.odai.label)}<br>${st.score && st.clear ? '✅' : '⬜'} ☆3 目標 ${S.score} 点</span>`
         + (st.n > was && was ? '<br><b style="color:#ffd447">☆ 記録更新！</b>' : '')
-        + (S.id > 100 ? '' : st.n >= 1 && nx ? `<br><button class="btn main" id="bStoryNext" style="margin-top:8px">▶ 次のステージ「${esc(nx.name)}」へ</button>` : st.n >= 1 ? '<br><b>🎉 いまあるステージは全部クリア！ 続きは準備中</b>' : '<br><span class="small" style="color:var(--sub)">☆1（倒れずに着く）で次のステージが開きます</span>');
+        + (st.n >= 1 && S.after ? `<span class="stAfter">📖 ${esc(S.after)}</span>` : '')
+        + (S.id > 100 ? '' : st.n >= 1 && nx ? `<br><button class="btn main" id="bStoryNext" style="margin-top:8px">▶ 次のステージ「${esc(nx.name)}」へ</button>` : st.n >= 1 ? '<br><button class="btn main" id="bStoryEnd" style="margin-top:8px">🎬 エンディングを見る</button>' : '<br><span class="small" style="color:var(--sub)">☆1（倒れずに着く）で次のステージが開きます</span>');
       const nb = $('bStoryNext'); if (nb) nb.onclick = () => startGame('story:' + nx.id);
+      const eb = $('bStoryEnd'); if (eb) eb.onclick = () => storyEnding(false);
+      if (S.id === 10 && st.n >= 1 && !profile.storyEnd) { profile.storyEnd = 1; saveProfile(); setTimeout(() => storyEnding(true), 900); }
       $('bRetry').textContent = 'もう一回このステージ';
       track(S.id > 100 ? 'イベント：' + S.name + '：☆' + st.n : 'ストーリー：ステージ' + S.id + '：☆' + st.n);
     }

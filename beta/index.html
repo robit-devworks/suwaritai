@@ -708,6 +708,17 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
 #viewFx.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #viewFx b{display:none}
 #viewFx span{display:block;font-size:17px;font-weight:800;color:#fff;text-shadow:0 2px 3px #000,0 0 8px #000;white-space:nowrap}
+
+.stAfter{display:block;margin:8px auto 0;max-width:300px;font-size:13px;line-height:1.5;color:#fff;background:rgba(255,255,255,.08);border-left:3px solid #ffd447;border-radius:6px;padding:6px 10px;text-align:left}
+#storyEnd{position:fixed;inset:0;z-index:300;background:#05060a;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#storyEnd .seBox{max-width:360px;text-align:center}
+#storyEnd p{margin:0 0 14px;color:#fff;font-size:18px;font-weight:800;line-height:1.5;opacity:0;animation:seIn 1.2s ease forwards}
+#storyEnd .seRoll{display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:18px;opacity:0;animation:seIn 1.5s ease forwards}
+#storyEnd .seRoll h2{margin:0;font-size:40px;color:#fff;text-shadow:0 4px 0 #c2410c}
+#storyEnd .seRoll b{color:#ffd447;font-size:18px}
+#storyEnd .seRoll span{color:#b8bdc8;font-size:14px}
+#storyEnd.fast p,#storyEnd.fast .seRoll{animation-delay:0s!important;animation-duration:.3s}
+@keyframes seIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -1198,7 +1209,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
 <script>
 if (!window.THREE) document.write('<script src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');
 </script>
-<script>window.SW_VER="20261210045031"</script><script src="logic.js?v=20261210045031"></script>
-<script src="game.js?v=20261210045031"></script>
+<script>window.SW_VER="20261211092339"</script><script src="logic.js?v=20261211092339"></script>
+<script src="game.js?v=20261211092339"></script>
 </body>
 </html>
