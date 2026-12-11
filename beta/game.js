@@ -4032,11 +4032,11 @@
       $('rText').innerHTML = `<b>${S.id > 100 ? '🎉 ' + S.icon + ' ' + esc(S.name) : '📖 ステージ' + S.id + '「' + esc(S.name) + '」'}</b><div class="stStars">${storyStarsTxt(st.n)}</div>`
         + `<span class="stChk">${st.clear ? '✅' : '⬜'} ☆1 クリア（倒れずに着く）<br>${st.odai && st.clear ? '✅' : '⬜'} ☆2 お題：${esc(S.odai.label)}<br>${st.score && st.clear ? '✅' : '⬜'} ☆3 目標 ${S.score} 点</span>`
         + (st.n > was && was ? '<br><b style="color:#ffd447">☆ 記録更新！</b>' : '')
-        + (st.n >= 1 && S.after ? `<span class="stAfter">📖 ${esc(S.after)}</span>` : '')
-        + (S.id > 100 ? '' : st.n >= 1 && nx ? `<br><button class="btn main" id="bStoryNext" style="margin-top:8px">▶ 次のステージ「${esc(nx.name)}」へ</button>` : st.n >= 1 ? '<br><button class="btn main" id="bStoryEnd" style="margin-top:8px">🎬 エンディングを見る</button>' : '<br><span class="small" style="color:var(--sub)">☆1（倒れずに着く）で次のステージが開きます</span>');
+        + (st.n >= 1 && (st.odai ? S.after : S.afterNo) ? `<span class="stAfter">📖 ${esc(st.odai ? S.after : S.afterNo)}</span>` : '')
+        + (S.id > 100 ? '' : st.n >= 1 && nx ? `<br><button class="btn main" id="bStoryNext" style="margin-top:8px">▶ 次のステージ「${esc(nx.name)}」へ</button>` : profile.storyEnd ? '<br><button class="btn main" id="bStoryEnd" style="margin-top:8px">🎬 エンディングを見る</button>' : st.n >= 1 ? '<br><b style="color:#ffd447">👑 車両の魔王を倒すと、エンディング</b>' : '<br><span class="small" style="color:var(--sub)">☆1（倒れずに着く）で次のステージが開きます</span>');
       const nb = $('bStoryNext'); if (nb) nb.onclick = () => startGame('story:' + nx.id);
       const eb = $('bStoryEnd'); if (eb) eb.onclick = () => storyEnding(false);
-      if (S.id === 10 && st.n >= 1 && !profile.storyEnd) { profile.storyEnd = 1; saveProfile(); setTimeout(() => storyEnding(true), 900); }
+      if (S.id === 10 && st.clear && st.odai && !profile.storyEnd) { profile.storyEnd = 1; saveProfile(); setTimeout(() => storyEnding(true), 900); }
       $('bRetry').textContent = 'もう一回このステージ';
       track(S.id > 100 ? 'イベント：' + S.name + '：☆' + st.n : 'ストーリー：ステージ' + S.id + '：☆' + st.n);
     }
