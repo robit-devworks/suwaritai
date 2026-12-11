@@ -3815,11 +3815,12 @@
   function evOpen(S, d) { const md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return S.from <= S.to ? md >= S.from && md <= S.to : md >= S.from || md <= S.to; }
   function evOpenList() { const all = BETA || /[?&]event=all\b/.test(location.search) || (window.claude && window.claude.use); return SW.STORY_EV.filter((S) => all || evOpen(S, new Date())); }
   // 🎬 ストーリーのエンディング（2026-12-11・本人：案 2）。ステージ 10 をはじめてクリアしたら自動で、そのあとは結果の画面のボタンから
-  function storyEnding(first) {
+  function storyEnding(first, best) { // best：☆3 でクリアしたら 1 行ふえる
+    const L = SW.STORY_END.slice(); if (best) L.splice(L.length - 1, 0, SW.STORY_END_BEST);
     let el = $('storyEnd'); if (el) el.remove();
     el = document.createElement('div'); el.id = 'storyEnd';
-    el.innerHTML = '<div class="seBox">' + SW.STORY_END.map((t, i) => `<p style="animation-delay:${0.4 + i * 1.6}s">${esc(t)}</p>`).join('')
-      + `<div class="seRoll" style="animation-delay:${0.6 + SW.STORY_END.length * 1.6}s"><h2>スワリタイ！</h2><b>🏅 称号「車両の英雄」</b><span>つくった人　ROBIT</span><span>あそんでくれて ありがとう</span><button class="btn main" id="seClose">とじる</button></div></div>`;
+    el.innerHTML = '<div class="seBox">' + L.map((t, i) => `<p style="animation-delay:${0.4 + i * 1.6}s">${esc(t)}</p>`).join('')
+      + `<div class="seRoll" style="animation-delay:${0.6 + L.length * 1.6}s"><h2>スワリタイ！</h2><b>🏅 称号「車両の英雄」</b><span>つくった人　ROBIT</span><span>あそんでくれて ありがとう</span><button class="btn main" id="seClose">とじる</button></div></div>`;
     document.body.appendChild(el);
     const close = () => el.remove();
     $('seClose').onclick = close;
@@ -4032,11 +4033,11 @@
       $('rText').innerHTML = `<b>${S.id > 100 ? '🎉 ' + S.icon + ' ' + esc(S.name) : '📖 ステージ' + S.id + '「' + esc(S.name) + '」'}</b><div class="stStars">${storyStarsTxt(st.n)}</div>`
         + `<span class="stChk">${st.clear ? '✅' : '⬜'} ☆1 クリア（倒れずに着く）<br>${st.odai && st.clear ? '✅' : '⬜'} ☆2 お題：${esc(S.odai.label)}<br>${st.score && st.clear ? '✅' : '⬜'} ☆3 目標 ${S.score} 点</span>`
         + (st.n > was && was ? '<br><b style="color:#ffd447">☆ 記録更新！</b>' : '')
-        + (st.n >= 1 && (st.odai ? S.after : S.afterNo) ? `<span class="stAfter">📖 ${esc(st.odai ? S.after : S.afterNo)}</span>` : '')
+        + ((t) => st.n >= 1 && t ? `<span class="stAfter">📖 ${esc(t)}</span>` : '')(st.n >= 3 && S.afterBest || (st.odai ? S.after : S.afterNo))
         + (S.id > 100 ? '' : st.n >= 1 && nx ? `<br><button class="btn main" id="bStoryNext" style="margin-top:8px">▶ 次のステージ「${esc(nx.name)}」へ</button>` : profile.storyEnd ? '<br><button class="btn main" id="bStoryEnd" style="margin-top:8px">🎬 エンディングを見る</button>' : st.n >= 1 ? '<br><b style="color:#ffd447">👑 車両の魔王を倒すと、エンディング</b>' : '<br><span class="small" style="color:var(--sub)">☆1（倒れずに着く）で次のステージが開きます</span>');
       const nb = $('bStoryNext'); if (nb) nb.onclick = () => startGame('story:' + nx.id);
-      const eb = $('bStoryEnd'); if (eb) eb.onclick = () => storyEnding(false);
-      if (S.id === 10 && st.clear && st.odai && !profile.storyEnd) { profile.storyEnd = 1; saveProfile(); setTimeout(() => storyEnding(true), 900); }
+      const eb = $('bStoryEnd'); if (eb) eb.onclick = () => storyEnding(false, (P[10] || 0) >= 3);
+      if (S.id === 10 && st.clear && st.odai && !profile.storyEnd) { profile.storyEnd = 1; saveProfile(); setTimeout(() => storyEnding(true, st.n >= 3), 900); }
       $('bRetry').textContent = 'もう一回このステージ';
       track(S.id > 100 ? 'イベント：' + S.name + '：☆' + st.n : 'ストーリー：ステージ' + S.id + '：☆' + st.n);
     }
