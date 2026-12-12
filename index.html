@@ -96,7 +96,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 #pauseBtn,#fsBtn,#tpvBtn{pointer-events:auto;width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:18px}
 #a2hs{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,10,14,.7)}
 #a2hs ol{padding-left:20px;font-size:14px;line-height:1.8;margin:6px 0}
-#result .other-game{order:9;margin:2px 0 0;font-size:12px;line-height:1.3;text-align:center;white-space:nowrap}#result .other-game a{color:var(--accent)}
+#result .other-game{order:9;margin:2px 0 0;font-size:12px;line-height:1.3;text-align:center}#result .other-game a{color:var(--accent);white-space:nowrap}
 #result .row .btn{white-space:nowrap;font-size:13px;padding-left:4px;padding-right:4px;min-width:0}
 #inapp{display:flex;align-items:center;gap:6px;margin:-4px 0 8px;padding:6px 8px;border-radius:10px;background:rgba(31,52,92,.92);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:11.5px;line-height:1.45;text-align:left}
 #inapp span{flex:1;min-width:0}
@@ -939,7 +939,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
     <p class="small">👆 <b>タップで移動</b>（スマホ・どの操作方法でも。「🎛 感度・ボタン調整」で切りかえ）：<b>👉 画面をタップ</b>：タップした床（黄色い輪）まで自動で歩く。人をタップするとその人の正面まで。座る・注意するはアクション（スティックのトントン・どこでも 2 回タップでも）／<b>🕹 スティック</b>：歩く（タップで歩いているあいだは、行き先へ向かいながらスティックの向きに寄り道できる）／<b>👀 画面をなぞる</b>：視点を回す（自動の歩きも止まる）／<b>✋ スティックをトントン</b>：アクション</p>
     <p class="small">🎬 遊び終わったら、結果画面で<b>自分のリプレイ</b>が見られます（前回の分はランキングの画面からも）。「👤」で見る人を切りかえたり、「🎥 3人称」で外から見たりできます。</p>
     <p class="small">スコア ＝ 集めた徳 ＋ 駅ごとのボーナス ＋ 完走ボーナス − カルマ</p>
-    <p class="small">作者：ROBIT（<a class="follow-x" href="https://x.com/intent/follow?screen_name=ROBITdesuyo" target="_blank" rel="noopener" style="color:var(--accent)">𝕏 @ROBITdesuyo</a>）　アップデート情報も X で<br>作者のほかのゲーム：<a class="dg-link" data-from="遊び方" href="https://robit-devworks.github.io/destroy-go-play/?ref=suwaritai" target="_blank" rel="noopener" style="color:var(--accent)">🎮 デストロイ碁（石を壊す囲碁バトル）</a>　<a class="oi-link" data-from="遊び方" href="https://robit-devworks.github.io/oikoshitai/?ref=suwaritai" target="_blank" rel="noopener" style="color:var(--accent)">🌙 オイコシタイ（夜道の気まずさゲーム）</a></p>
+    <p class="small">作者：ROBIT（<a class="follow-x" href="https://x.com/intent/follow?screen_name=ROBITdesuyo" target="_blank" rel="noopener" style="color:var(--accent)">𝕏 @ROBITdesuyo</a>）　アップデート情報も X で<br>作者のほかのゲーム：<a class="dg-link" data-from="遊び方" href="https://robit-devworks.github.io/destroy-go-play/?ref=suwaritai" target="_blank" rel="noopener" style="color:var(--accent)">🎮 デストロイ碁（石を壊す囲碁バトル）</a>　<a class="oi-link" data-from="遊び方" href="https://robit-devworks.github.io/oikoshitai/?ref=suwaritai" target="_blank" rel="noopener" style="color:var(--accent)">🌙 オイコシタイ（夜道の気まずさゲーム）</a>　<a class="mk-link" data-from="遊び方" href="https://robit-devworks.github.io/mekuritai/?ref=suwaritai" target="_blank" rel="noopener" style="color:var(--accent)">🃏 メクリタイ（天使か死神か、めくる運ゲー）</a></p>
     <p class="small">ランキングには「乗客名」とスコアだけを記録します（ログインは不要。端末ごとに自動で番号がつきます）。遊ばれた回数を GoatCounter で数えています（Cookie なし・個人は分かりません）。</p>
     <button class="btn sub2" data-back>もどる</button>
   </div>
@@ -996,6 +996,8 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
     <p class="small" style="color:var(--sub);margin:2px 0 8px">夜道で前を歩く人を、怖がらせずに追いこすバカゲー</p>
     <a class="btn dg-link" data-from="別のゲーム" href="https://robit-devworks.github.io/destroy-go-play/?ref=suwaritai" target="_blank" rel="noopener" style="text-decoration:none">⚫ デストロイ碁</a>
     <p class="small" style="color:var(--sub);margin:2px 0 8px">爽快囲碁バトル！</p>
+    <a class="btn mk-link" data-from="別のゲーム" href="https://robit-devworks.github.io/mekuritai/?ref=suwaritai" target="_blank" rel="noopener" style="text-decoration:none">🃏 メクリタイ！ <small>NEW</small></a>
+    <p class="small" style="color:var(--sub);margin:2px 0 8px">天使か死神か。カードをめくるだけの運ゲー</p>
     <button class="btn sub2" data-back>もどる</button>
   </div>
 </div>
@@ -1183,7 +1185,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
     <div class="stats" id="rStats"></div>
     <div class="row"><button class="btn hidden" id="bShare">📣 シェアする</button><a class="btn hidden" id="bShareX" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener" style="text-decoration:none">𝕏 でシェア</a><button class="btn hidden" id="bShareImg">🖼 画像</button><a class="btn" id="bPlayVid" href="https://youtu.be/HlIpZ3c2qOo" target="_blank" rel="noopener" style="text-decoration:none">🎬 作者の実況</a></div>
     <p class="small fbx" data-from="結果">🐛 不具合・要望・よかったところは <a class="fb-x" href="https://twitter.com/intent/tweet?text=%23%E3%82%B9%E3%83%AF%E3%83%AA%E3%82%BF%E3%82%A4%20" target="_blank" rel="noopener">#スワリタイ でつぶやいてね</a>！ 作者が見て直します</p>
-    <p class="other-game">🎮 作者の別ゲーム：<a class="dg-link" data-from="結果" href="https://robit-devworks.github.io/destroy-go-play/?ref=suwaritai" target="_blank" rel="noopener">デストロイ碁 ›</a>　<a class="oi-link" data-from="結果" href="https://robit-devworks.github.io/oikoshitai/?ref=suwaritai" target="_blank" rel="noopener">🌙 オイコシタイ ›</a></p>
+    <p class="other-game">🎮 作者の別ゲーム：<a class="dg-link" data-from="結果" href="https://robit-devworks.github.io/destroy-go-play/?ref=suwaritai" target="_blank" rel="noopener">デストロイ碁 ›</a>　<a class="oi-link" data-from="結果" href="https://robit-devworks.github.io/oikoshitai/?ref=suwaritai" target="_blank" rel="noopener">🌙 オイコシタイ ›</a>　<a class="mk-link" data-from="結果" href="https://robit-devworks.github.io/mekuritai/?ref=suwaritai" target="_blank" rel="noopener">🃏 メクリタイ ›</a></p>
     <button class="btn sub2 hidden" id="bMyRp">🎬 今の自分のリプレイを見る</button>
     <div class="row"><button class="btn main" id="bRetry">もう一回乗る</button></div>
     <button class="btn sub2" id="bToTitle">タイトルへ</button>
@@ -1209,7 +1211,7 @@ html #title #startBox .sbw:has(#bStart) .rq{max-height:56px}
 <script>
 if (!window.THREE) document.write('<script src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');
 </script>
-<script>window.SW_VER="20261211095426"</script><script src="logic.js?v=20261211095426"></script>
-<script src="game.js?v=20261211095426"></script>
+<script>window.SW_VER="20261212050114"</script><script src="logic.js?v=20261212050114"></script>
+<script src="game.js?v=20261212050114"></script>
 </body>
 </html>

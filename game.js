@@ -3652,6 +3652,9 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-12', t: '🃏 作者の新作「メクリタイ！」', items: [
+      '🃏 天使か死神か。カードをじわじわめくるだけの運ゲー「メクリタイ！」を出しました。遊び方の下・別のゲーム・結果の画面から遊べます',
+    ] },
     { d: '2026-12-11', t: '📖 ストーリーにお話とエンディング！', items: [
       '📖 ストーリーがお話になった。毎朝座れない会社員が、いつのまにか「あの車両のヒーロー」に…？ ☆の数でクリア後のお話が変わる',
       '👑 最終ステージ「魔王城前」で魔王を倒すと、エンディングと称号「車両の英雄」',
@@ -4241,6 +4244,7 @@
   });
   document.querySelectorAll('.dg-link').forEach((a) => a.addEventListener('click', () => track('デストロイ碁へ（' + a.dataset.from + '）')));
   document.querySelectorAll('.oi-link').forEach((a) => a.addEventListener('click', () => track('オイコシタイへ（' + a.dataset.from + '）'))); // 2026-11-24・本人
+  document.querySelectorAll('.mk-link').forEach((a) => a.addEventListener('click', () => track('メクリタイへ（' + a.dataset.from + '）'))); // 2026-12-12・本人
   document.querySelectorAll('.fb-x').forEach((a) => a.addEventListener('click', () => track('#スワリタイ でつぶやくを押した（' + (a.closest('.fbx').dataset.from || '') + '）')));
   document.querySelectorAll('.follow-yt').forEach((a) => a.addEventListener('click', () => track('作者の YouTube を押した（タイトル）')));
   document.querySelectorAll('.follow-x').forEach((a) => a.addEventListener('click', () => track('作者をフォローを押した（' + (a.id === 'bFollow' ? '結果' : a.closest('#title') ? 'タイトル' : a.closest('#mpres') ? 'オンライン結果' : '遊び方') + '）')));
