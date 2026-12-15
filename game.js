@@ -3652,6 +3652,10 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-15', t: '🚉 アンケートで名前ガチャチケット 10 枚！', items: [
+      '🚉 楽しい・微妙なボス駅、スキル、モードと、追加してほしいボス駅・スキル・スキンを教えてください（5 回以上遊んだ人の結果の画面に出ます）',
+      '🎫 答えると、名前ガチャチケットを 10 枚プレゼント',
+    ] },
     { d: '2026-12-12', t: '🃏 作者の新作「メクリタイ！」', items: [
       '🃏 天使か死神か。カードをじわじわめくるだけの運ゲー「メクリタイ！」を出しました。遊び方の下・別のゲーム・結果の画面から遊べます',
     ] },
@@ -4026,7 +4030,8 @@
     lastResult.punch = punchLine({ s, cause: r.cause, koText: r.text, loop: !!g.loop, st: s.stations, mode }); lastResult.photo = SHOT.raw || rawShot(); // 📣 ツッコミの一言と写真（2026-11-16）
     setShareHref(); showNudge(g);
     $('dPoll').classList.toggle('hidden', !askPoll); if (askPoll) track('アンケート：ダイヤ：出した');
-    svShow($('svAsk'));
+    if (s.bossLog && s.bossLog.length && !RP.active) { profile.bossSeen = profile.bossSeen || {}; for (const [k] of s.bossLog) profile.bossSeen[k] = 1; saveProfile(); } // 🚉 会ったボス駅（ボス駅アンケート）
+    svShow($('svAsk')); bsShow();
     // 🗳 はじめのころの人のワンタップのアンケート（2026-11-18・本人：やめた理由を知りたい）：遊んだ回数 2〜9 回の人に、結果の画面で 1 回だけ。GoatCounter で数える（文は書かない）
     const askQ = !askPoll && (profile.plays || 0) >= 2 && (profile.plays || 0) <= 9 && !profile.qPoll && !RP.active;
     $('qPoll').classList.toggle('hidden', !askQ); if (askQ) track('アンケート：どうだった：出した（' + profile.plays + '回目）');
@@ -4370,6 +4375,52 @@
       $('svBox').classList.add('hidden'); document.querySelectorAll('.svAsk').forEach((e) => e.classList.add('hidden'));
       addToast('🙏 ありがとう！ 🎫 名前ガチャチケットを ' + SV_GIFT + ' 枚プレゼント', 'good');
     } catch (e) { $('svGo').disabled = false; $('svE').textContent = '送れませんでした。電波のいいところで、もう一度押してね'; }
+  });
+  // 🚉 ボス駅・スキル・モードのアンケート（2026-12-15・本人：微妙・楽しいボス駅と追加してほしいボス駅。同じ日に「スキルやモード、スキンも」）：
+  //   5 回以上遊んだ人か、ボス駅に 2 種類以上会った人（profile.bossSeen）に、結果の画面で「🚉 …アンケート」（答えるまで・#bsAsk）。
+  //   ボス駅（会った駅だけえらべる）・スキル・モードを 😆 楽しい／😐 微妙に分け、追加してほしいボス駅・スキル・モード・スキン（自分の見た目）を書く。
+  //   答えは suwaritai/bossv/{uid} = { f: 楽しい, m: 微妙（「b:zoo,s:drink,o:story」の形）, w: ボス駅, ws: スキル, wo: モード, wk: スキン, p, v, t }。読むのは Actions の「スワリタイのアンケートを見る」。お礼は名前ガチャチケット 1 枚
+  const BS_GIFT = 10; // 2026-12-15・本人：10 枚
+  const BS_MODES = [['normal', '🚃 たちっぱ線'], ['story', '📖 ストーリー'], ['mikiwame', '👀 見極め線'], ['daily', '📅 今日のダイヤ'], ['online', '🌐 オンライン（対戦・レート戦）'], ['endless', '♾ 終点なし']];
+  const bsCats = () => [
+    { c: 'b', h: '🚉 ボス駅', items: Object.keys(SW.BOSS).filter((k) => !SW.BOSS[k].off && !SW.BOSS[k].event).map((k) => [k, SW.BOSS[k].name]), seen: profile.bossSeen || {}, w: 'w', wl: '🆕 追加してほしいボス駅（駅の名前と、どんなことが起きるか）' },
+    { c: 's', h: '✨ スキル', items: SW.SKILLS.map((s) => [s.key, s.name]), w: 'ws', wl: '🆕 ほしいスキル' },
+    { c: 'o', h: '🎮 モード', items: BS_MODES, w: 'wo', wl: '🆕 ほしいモード・遊び方' },
+    { c: 'k', h: '👕 スキン（自分の見た目）', items: [], w: 'wk', wl: '🆕 ほしいスキン・着せかえ（例：スーツ・制服・着ぐるみ…）' },
+  ];
+  const bsCan = () => fbAllowed && !profile.bossPoll && ((profile.plays || 0) >= 5 || Object.keys(profile.bossSeen || {}).filter((k) => SW.BOSS[k]).length >= 2);
+  function bsShow() { const on = bsCan() && !RP.active; $('bsAsk').classList.toggle('hidden', !on); if (on && !bsShow.told) { bsShow.told = 1; track('アンケート：ボス駅など：出した'); } }
+  const bsPick = {}, bsName = {};
+  function bsOpen() {
+    $('bsList').innerHTML = bsCats().map((C) => {
+      const its = C.items.slice().sort((a, b) => C.seen ? (C.seen[b[0]] ? 1 : 0) - (C.seen[a[0]] ? 1 : 0) : 0);
+      return `<h4>${C.h}</h4>` + its.map(([k, n]) => { bsName[C.c + ':' + k] = n; return !C.seen || C.seen[k] ? `<div class="bsR" data-k="${C.c}:${k}"><span>${esc(n)}</span><button data-v="f">😆 楽しい</button><button data-v="m">😐 微妙</button></div>` : `<div class="bsR no"><span>${esc(n)}</span><small>まだ会っていない</small></div>`; }).join('')
+        + `<label>${C.wl}<textarea id="bsT_${C.w}" maxlength="150" rows="2"></textarea></label>`;
+    }).join('');
+    $('bsList').querySelectorAll('.bsR[data-k] button').forEach((b) => b.addEventListener('click', () => {
+      const k = b.parentNode.dataset.k, v = bsPick[k] === b.dataset.v ? '' : b.dataset.v; bsPick[k] = v;
+      b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+    }));
+    $('bsE').textContent = ''; $('bsGo').disabled = false; $('bsBox').classList.remove('hidden'); track('アンケート：ボス駅など：開いた');
+  }
+  document.body.appendChild($('bsBox'));
+  $('bsAsk').addEventListener('click', bsOpen);
+  $('bsX').addEventListener('click', () => $('bsBox').classList.add('hidden'));
+  $('bsGo').addEventListener('click', async () => {
+    const f = Object.keys(bsPick).filter((k) => bsPick[k] === 'f'), m = Object.keys(bsPick).filter((k) => bsPick[k] === 'm');
+    const W = {}; for (const w of ['w', 'ws', 'wo', 'wk']) W[w] = ($('bsT_' + w).value || '').trim().slice(0, 150);
+    if (!f.length && !m.length && !Object.values(W).some(Boolean)) { $('bsE').textContent = 'どれか 1 つえらぶか、書いてね'; return; }
+    $('bsGo').disabled = true; $('bsE').textContent = '送っています…';
+    try {
+      const F = await firebaseReady(); if (!F) throw new Error('オンラインにつながりません');
+      await withTimeout(F.db.ref('suwaritai/bossv/' + F.uid).set(Object.assign({ f: f.join(','), m: m.join(','), p: Math.min(99999, profile.plays || 0), v: String(window.SW_VER || '').slice(0, 20), t: F.TS }, W)), 10000);
+      profile.bossPoll = todayKey(); profile.nameTickets = ticketsLeft() + BS_GIFT; saveProfile();
+      for (const k of f) track('アンケート：楽しい：' + bsName[k]);
+      for (const k of m) track('アンケート：微妙：' + bsName[k]);
+      track('アンケート：ボス駅など：答えた');
+      $('bsBox').classList.add('hidden'); $('bsAsk').classList.add('hidden');
+      addToast('🙏 ありがとう！ 🎫 名前ガチャチケットを ' + BS_GIFT + ' 枚プレゼント', 'good');
+    } catch (e) { $('bsGo').disabled = false; $('bsE').textContent = '送れませんでした。電波のいいところで、もう一度押してね'; }
   });
   function rankName() {
     return validName(profile.name) ? String(profile.name).slice(0, 12) : '名無しの乗客';
