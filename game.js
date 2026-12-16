@@ -101,7 +101,7 @@
       },
     };
   })();
-  const draw = () => FX ? FX.draw(scene, camera) : renderer.render(scene, camera);
+  let hqLast = 0; const draw = () => { if (typeof HQ !== 'undefined' && HQ.on) { const n = performance.now() / 1000; HQ.tick(n - hqLast); hqLast = n; } return FX ? FX.draw(scene, camera) : renderer.render(scene, camera); };
   const scene = new T3.Scene();
   scene.background = new T3.Color('#9ec9e8');
   scene.fog = new T3.Fog('#b9d6ea', 25, 90);
@@ -136,7 +136,31 @@
   const dl = new T3.DirectionalLight('#fff6e6', LOOK2 ? 0.6 : 0.55); dl.position.set(3, 8, 4); scene.add(dl);
   const dl2 = new T3.DirectionalLight('#dfe9ff', 0.3); dl2.position.set(-4, 5, -6); scene.add(dl2);
   scene.add(new T3.AmbientLight('#ffffff', 0.18));
+  // 🎨 質感の試し（2026-12-15・本人：今の絵柄のまま質感を足したサンプル）：窓から差す日の光と、人・座席・つり革の本物の影。?look=hq で入る（__SW.hq(true/false) で切りかえ）
+  const HQ = (() => {
+    const sun = new T3.DirectionalLight('#ffe2b0', 0); sun.position.set(-2.5, 5, 6.5); sun.target.position.set(0.7, 0, 0); scene.add(sun); scene.add(sun.target);
+    sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 30 }); sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
+    renderer.shadowMap.type = T3.PCFSoftShadowMap;
+    const H = { on: false, t: 0 };
+    const mark = () => scene.traverse((o) => { // 光で陰をつける物だけ影を落とす・受ける（看板・空・光る物・輪郭線はそのまま）
+      if (!o.isMesh || o.userData.hqK === H.on) return; o.userData.hqK = H.on;
+      const m = o.material, lit = m && !Array.isArray(m) && (m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial);
+      o.castShadow = H.on && !!lit && !m.transparent && m.side !== T3.BackSide; o.receiveShadow = H.on && !!lit;
+    });
+    H.set = (on) => {
+      H.on = !!on; renderer.shadowMap.enabled = H.on; renderer.shadowMap.needsUpdate = true;
+      sun.intensity = H.on ? 1.5 : 0; hemi.intensity = H.on ? 0.42 : (LOOK2 ? 0.5 : 0.75); dl.intensity = H.on ? 0.22 : (LOOK2 ? 0.6 : 0.55);
+      hemi.groundColor.set(H.on ? '#5a5560' : '#6b6f78'); // 床からの照り返しを少し暖かく・陰を深く
+      scene.traverse((o) => { if (o.isMesh) { delete o.userData.hqK; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m) m.needsUpdate = true; } });
+      mark();
+    };
+    H.info = () => { let c = 0, r = 0; scene.traverse((o) => { if (o.castShadow) c++; if (o.receiveShadow) r++; }); return { on: H.on, sm: renderer.shadowMap.enabled, cast: c, recv: r }; };
+    H.tick = (dt) => { if (!H.on) return; H.t -= dt; if (H.t <= 0) { H.t = 0.5; mark(); } }; // あとから出てくる人・物にも影
+    return H;
+  })();
 
+  if (/[?&]look=hq\b/.test(location.search)) setTimeout(() => HQ.set(true), 0);
   // ================================================================ テクスチャ
   function canvasTex(w, h, draw) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1419,14 +1443,15 @@
   const itemMeshes = new Map();
   const ITEM_GEO = {
     wallet: [box(0.11, 0.025, 0.08), '#6b3f22'], phone: [box(0.075, 0.012, 0.15), '#111'], pass: [box(0.09, 0.006, 0.06), '#3ba0e0'],
-    hanky: [box(0.14, 0.01, 0.14), '#f39ac0'], teeth: [new T3.TorusGeometry(0.045, 0.018, 6, 12, Math.PI), '#f5f0e8'], scroll: [new T3.CylinderGeometry(0.03, 0.03, 0.2, 10), '#d9c08a'],
+    hanky: [box(0.14, 0.01, 0.14), '#f39ac0'], umbrella: [new T3.CylinderGeometry(0.04, 0.012, 0.78, 8), '#1f3a6b'], teeth: [new T3.TorusGeometry(0.045, 0.018, 6, 12, Math.PI), '#f5f0e8'], scroll: [new T3.CylinderGeometry(0.03, 0.03, 0.2, 10), '#d9c08a'],
   };
   function makeItemMesh(key) {
     const [geo, col] = ITEM_GEO[key] || ITEM_GEO.wallet;
     const g = new T3.Group();
     const m = new T3.Mesh(geo, lam(col)); g.add(m);
     if (key === 'teeth') { m.rotation.x = -Math.PI / 2; const gum = new T3.Mesh(new T3.TorusGeometry(0.045, 0.012, 6, 12, Math.PI), lam('#e57a8a')); gum.rotation.x = -Math.PI / 2; gum.position.y = 0.012; g.add(gum); }
-    if (key === 'scroll') m.rotation.z = Math.PI / 2;
+    if (key === 'scroll' || key === 'umbrella') m.rotation.z = Math.PI / 2;
+    if (key === 'umbrella') { const hd = new T3.Mesh(new T3.TorusGeometry(0.05, 0.012, 6, 10, Math.PI), lam('#6b4a2b')); hd.position.x = 0.4; hd.rotation.z = Math.PI / 2; g.add(hd); } // ☂ 柄
     if (key === 'phone') { const sc = new T3.Mesh(new T3.PlaneGeometry(0.065, 0.13), new T3.MeshBasicMaterial({ color: '#5ab0ff' })); sc.rotation.x = -Math.PI / 2; sc.position.y = 0.007; g.add(sc); }
     const sp = makeSpriteText('✨', { bg: 'rgba(0,0,0,0)', fg: '#ffe680', noTail: true }); sp.scale.set(0.5, 0.125, 1); sp.position.y = 0.18; g.add(sp); g.userData.spark = sp;
     return g;
@@ -1452,6 +1477,25 @@
     return g;
   }
   const fpR = mkFPArm(1), fpL = mkFPArm(-1);
+  // ☂ 傘（剣のように振る・2026-12-15・本人）。手で持つ所が原点、+y の向きに伸びる
+  function makeUmb() {
+    const g = new T3.Group(), cloth = lam('#1f3a6b');
+    const sh = new T3.Mesh(new T3.CylinderGeometry(0.016, 0.042, 0.62, 8), cloth); sh.position.y = 0.36; g.add(sh);
+    const tip = new T3.Mesh(new T3.CylinderGeometry(0.006, 0.01, 0.12, 6), lam('#c9c9c9')); tip.position.y = 0.73; g.add(tip);
+    const grip = new T3.Mesh(new T3.CylinderGeometry(0.016, 0.016, 0.12, 6), lam('#6b4a2b')); grip.position.y = 0.0; g.add(grip);
+    const hook = new T3.Mesh(new T3.TorusGeometry(0.04, 0.014, 6, 10, Math.PI), lam('#6b4a2b')); hook.position.set(0.04, -0.06, 0); hook.rotation.z = Math.PI; g.add(hook);
+    return g;
+  }
+  const umbFP = new T3.Group(); hands.add(umbFP); umbFP.visible = false; umbFP.scale.setScalar(0.6);
+  { umbFP.add(makeUmb()); const fist = new T3.Mesh(USPH, handSkin); fist.scale.set(0.05, 0.05, 0.055); umbFP.add(fist); }
+  // ほかの人（自分の 3 人称も）の右手に傘を持たせて、振るときは上から斜めに振り下ろす
+  function umbPose(H, b) {
+    const on = !!(b && b.carrying && b.carrying.weapon && b.seat < 0);
+    if (on && !H.umb) { H.umb = makeUmb(); H.umb.position.y = -H.h * 0.155; H.umb.rotation.x = Math.PI; H.armR.el.add(H.umb); }
+    if (H.umb) H.umb.visible = on;
+    if (on && b.punchAnim > 0) { const s = 1 - b.punchAnim / 0.3; H.armR.sh.rotation.set(-2.7 + s * 2.0, 0, 0.6 - s * 1.3); H.armR.el.rotation.x = -0.2; }
+    else if (on) { H.armR.sh.rotation.set(-0.5, 0, 0.1); H.armR.el.rotation.x = -0.9; } // 構え：少し前に向ける
+  }
   // 👴 変装中の 1 人称：右下に杖を持った手（2026-12-01・本人）
   const caneFP = new T3.Group(); hands.add(caneFP); caneFP.visible = false;
   { const wood = lam('#6b4a2b'), st = new T3.Mesh(new T3.CylinderGeometry(0.012, 0.012, 0.7, 6), wood); st.position.y = -0.32; caneFP.add(st);
@@ -1830,7 +1874,7 @@
   const inp = { yaw: Math.PI / 2, pitch: 0, action: false, punch: false, bracePressed: false, braceTouch: false, fakeSleep: false, skill: -1, joyX: 0, joyY: 0, throwPow: null };
   // 🎯 落とし物を持っているときのパンチ＝投げる：押しているあいだためて（最大 1 秒）、離したときのため具合で飛距離（2026-11-13・本人）
   let TH = null; // { t0 }：ためている
-  const canThrow = () => state === 'play' && G && !G.over && G.player && G.player.carrying && G.player.seat < 0;
+  const canThrow = () => state === 'play' && G && !G.over && G.player && G.player.carrying && !G.player.carrying.weapon && G.player.seat < 0; // ☂ 傘は投げずに振る
   const thPow = () => TH ? Math.min(1, (performance.now() - TH.t0) / 1000) : 0;
   function punchDown() { if (canThrow()) { if (!TH) TH = { t0: performance.now() }; } else inp.punch = true; }
   function punchUp() { if (!TH) return; const pw = thPow(); TH = null; if (canThrow()) { inp.throwPow = pw; track('落とし物を投げた'); } }
@@ -1841,12 +1885,14 @@
     konami(e.code);
     if (state !== 'play') return;
     if (e.code === 'KeyE' || e.code === 'Enter') inp.action = true;
+    if (e.code === 'KeyR' && G && SW.vsOn(G)) inp.vsRep = true; // 🆚 通報
     if (e.code === 'KeyF' && !e.repeat) punchDown();
     if (e.code === 'Space') { if (!e.repeat) inp.bracePressed = true; e.preventDefault(); }
     if (e.code === 'KeyQ') inp.fakeSleep = true;
     if (e.code === 'KeyV' && state === 'play') $('tpvBtn').click(); // V：1人称／3人称
     if (e.code === 'KeyR' && state === 'play') turnBack();
     if (/^Digit[1-7]$/.test(e.code) && SLOT[+e.code.slice(5) - 1] != null) inp.skill = SLOT[+e.code.slice(5) - 1];
+    if (e.code === 'KeyH' && !e.repeat && /[?&]look=hq\b/.test(location.search)) { HQ.set(!HQ.on); addToast(HQ.on ? '🎨 質感の試し：オン（日の光と影・H で切りかえ）' : '🎨 質感の試し：オフ', 'info'); } // 🎨 H キーで質感の試しを切りかえ
     if (G && G.anon && { Digit8: 1, Digit9: 1, Digit0: 1 }[e.code]) inp.gesture = { Digit8: 'board', Digit9: 'watch', Digit0: 'pack' }[e.code]; // 🎭 しぐさ
     // P・Tab でも一時停止（全画面のまま）。Chrome・Edge の全画面では Esc も横取りしているので、Esc でもメニューが開く
     if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab') { if (e.code === 'Tab') e.preventDefault(); pause(); if (document.pointerLockElement) document.exitPointerLock(); }
@@ -2388,6 +2434,8 @@
       const txt = left > 0 ? '🚨 通報できる あと ' + left + ' 秒（ドア横の非常通報ボタン）' : '';
       if (txt !== hud.rep) { hud.rep = txt; $('repTag').textContent = txt; $('repTag').classList.toggle('hidden', !txt); }
     }
+    { const me = g.players && g.players[MP.me], on = state === 'play' && SW.vsOn(g) && MP.active && !MP.spect && MP.follow < 0 && !RP.active && me && !me.out && g.phase === 'stop' && !me.pl.plat && me.pl.vsRepSt !== g.station; if ($('vsRepB').classList.contains('hidden') === on) $('vsRepB').classList.toggle('hidden', !on);
+      const vp = state === 'play' && SW.vsOn(g); if (document.body.classList.contains('vsPlay') !== vp) { document.body.classList.toggle('vsPlay', vp); $('tpvBtn').textContent = tpvPlay() ? '👁' : '🎥'; } } // 🆚 たいせん中は精神・カルマのバーを隠す // 🆚 通報ボタン（停車中・1 駅 1 回）
     { const on = state === 'play' && !!g.anon && MP.active && !MP.spect && MP.follow < 0 && !RP.active && !(g.players[MP.me] && g.players[MP.me].out); if ($('gestW').classList.contains('hidden') === on) { $('gestW').classList.toggle('hidden', !on); if (!on) $('gestPop').classList.add('hidden'); } }
     { const c = !!(g.player && g.player.carrying && g.player.seat < 0); if (c !== hud.thr) { hud.thr = c; $('bPunch').innerHTML = c ? '<span>🎯</span>投げる' : '<span>👊</span>パンチ'; $('bPunch').classList.toggle('thr', c);
       if (c && !profile.thTip2) { profile.thTip2 = 1; saveProfile(); addToast('🎯 落とし物は投げつけられる！ パンチを長押し（ためるほど遠くへ）。悪者に当てれば一撃（落とし物はこわれる）', 'info'); } } }
@@ -2419,6 +2467,9 @@
     const bl = [];
     for (const k in pl.buffs) { const s = SW.SKILLS.find(s => s.key === k); bl.push(k === 'transfer' ? s.icon + ' 案内中' : k === 'disguise' ? '👴 変装中（お年寄りに見えている）' + Math.ceil(pl.buffs[k]) + '秒' : s.icon + ' ' + Math.ceil(pl.buffs[k]) + '秒'); }
     if (pl.mode) bl.push((pl.mode === 'brainwash' ? '🌀' : '💪') + ' 照準中 ' + Math.ceil(pl.modeT) + '秒');
+    { const bag = (pl.vsBag || []).filter((w) => w.known), own = bag.filter((w) => w.by === g.pi).length, oth = bag.length - own; // 👛 なすりつけ（2026-12-16）
+      if (own) bl.push('👛 スった財布（次の駅を出れば +' + SW.VS.STEAL + '・調べられたら −' + SW.VS.CAUGHT + '）');
+      if (oth) bl.push('🎒 入れられた財布（だれかに入れ返そう）'); }
     // 落とし物の持ち主の表示
     // PC：画面の上のまん中に大きなカード。スマホ縦：右上のあいているところに小さなカード。スマホ横：左上の小さな表示
     {
@@ -2647,6 +2698,10 @@
     const fa = finAnim > 0 ? 1 - finAnim / FIN_A : 0;
     fpR.visible = !!(pl.seat < 0 && (fa > 0 || !g.over && (guard || pa > 0 || (g.chikan && g.chikan.stage === 'fight')))) || (pl.waveT > 0 && !g.over);
     fpR.rotation.z = 0; fpR.rotation.x = 0; fpR.scale.setScalar(1);
+    { const on = !!(pl.carrying && pl.carrying.weapon && pl.seat < 0 && !g.over); umbFP.visible = on; // ☂ 1 人称：右手で傘を構えて、振ると右上から左下へ
+      if (on) { fpR.visible = false; const s = pa > 0 ? pa : 0, e = s * s * (3 - 2 * s);
+        umbFP.position.set(0.24 - e * 0.36, -0.3 + Math.sin(s * Math.PI) * 0.08, -0.45);
+        umbFP.rotation.set(-0.55 - Math.sin(s * Math.PI) * 0.6, 0, s > 0 ? 0.9 - e * 2.3 : 0.35); } }
     caneFP.visible = !!(pl.buffs && pl.buffs.disguise) && pl.seat < 0 && !g.over && !fpR.visible; if (caneFP.visible) { const th = 0.42 * Math.tan(camera.fov * Math.PI / 360); caneFP.position.set(Math.min(0.2, th * camera.aspect * 0.55), -th * 0.62 + (moving ? Math.abs(Math.sin(bobT)) * 0.03 : 0), -0.42); } // 縦画面でも右下に見えるように
     if (fa > 0) { // ためて（下に引く）→ 突き上げる → 戻す
       const up = fa < 0.25 ? 0 : Math.min(1, (fa - 0.25) / 0.25), back = fa > 0.75 ? (fa - 0.75) / 0.25 : 0;
@@ -2657,10 +2712,11 @@
     else if (pl.waveT > 0 && pa <= 0) { const w = performance.now() / 1000; fpR.position.set(0.17 + Math.sin(w * 13) * 0.05, -0.06, -0.42); fpR.rotation.z = Math.sin(w * 13) * 0.35; } // 👋 赤ちゃんに手を振る
     else if (pa > 0) fpR.position.set(0.12, -0.2, -0.45 - Math.sin(pa * Math.PI) * 0.35);
     else if (guard || (g.chikan && g.chikan.stage === 'fight')) fpR.position.set(0.14, -0.17, -0.36);
-    fpL.visible = !!((guard || pl.carrying || (g.chikan && g.chikan.stage === 'fight' && pl.seat < 0)) && !g.over);
+    fpL.visible = !!((guard || (pl.carrying && !pl.carrying.weapon) || (g.chikan && g.chikan.stage === 'fight' && pl.seat < 0)) && !g.over);
     if (pl.carrying) {
       fpL.position.set(-0.24, -0.27, -0.45);
-      if (fpItemKey !== pl.carrying.key) { if (fpItem) fpL.remove(fpItem); fpItem = makeItemMesh(pl.carrying.key); fpItem.remove(fpItem.userData.spark); fpItem.scale.setScalar(1.3); fpItem.position.set(0, 0.04, -0.08); fpItem.rotation.set(0.6, 0.3, 0); fpL.add(fpItem); fpItemKey = pl.carrying.key; }
+      if (pl.carrying.weapon) { if (fpItem) { fpL.remove(fpItem); fpItem = null; fpItemKey = ''; } }
+      else if (fpItemKey !== pl.carrying.key) { if (fpItem) fpL.remove(fpItem); fpItem = makeItemMesh(pl.carrying.key); fpItem.remove(fpItem.userData.spark); fpItem.scale.setScalar(1.3); fpItem.position.set(0, 0.04, -0.08); fpItem.rotation.set(0.6, 0.3, 0); fpL.add(fpItem); fpItemKey = pl.carrying.key; }
     } else { if (fpItem) { fpL.remove(fpItem); fpItem = null; fpItemKey = ''; } fpL.position.set(-0.14, -0.17, -0.36); }
     sleeve.color.set(pl.buffs.protein ? '#c0392b' : '#3a3f4a');
   }
@@ -3471,7 +3527,7 @@
     const n = loopLeft(), L = n > 0;
     $('startBox').classList.toggle('lk', L);
     $('bLoop').classList.toggle('main', !L); $('bLoop').classList.toggle('locked', L); // たちっぱ線はいつも緑の大きなボタン（mainG）
-    $('bLoop').innerHTML = L ? '🔒 環状線<span class="beta">β 調整中</span><small class="md">（あと ' + n + ' 回で解放）</small>' : LN.n > 0 ? '🔄 環状線<span class="beta">β 調整中</span><small class="md lnow">🟢 いま ' + LN.n + ' 人が乗っています</small>' : '🔄 環状線<span class="beta">β 調整中</span><small class="md">' + (LOOP_JOIN_ON ? '（CPU・プレイヤー乱入モード）' : '（CPU といっしょ・乱入は調整中）') + '</small>'; // 2026-11-16・本人：たちっぱ線（一人モード）と形をそろえる
+    $('bLoop').innerHTML = L ? '🔒 環状線<span class="beta">β 調整中</span><small class="md">（あと ' + n + ' 回で解放）</small>' : LN.n > 0 ? '🔄 環状線<span class="beta">β 調整中</span><small class="md lnow">🟢 いま ' + LN.n + ' 人が乗っています</small>' : '🔄 環状線<span class="beta">β 調整中</span><small class="md">' + (LOOP_JOIN_ON ? '（CPU・プレイヤー乱入モード）' : '（たいせん：CPU・友だちと）') + '</small>'; // 2026-11-16・本人：たちっぱ線（一人モード）と形をそろえる
     $('bStart').innerHTML = '🚃 たちっぱ線';
     $('storyPill').textContent = evOpenList().length ? '🎉 ' + evOpenList()[0].icon + ' ' + evOpenList()[0].name : '★' + storyTotal() + ' / ' + SW.STORY.length * 3; // イベント中はイベントの名前 // 2026-11-22・本人：たちっぱ線だけになったので「（一人モード）」「おすすめ」はいらない
   }
@@ -3481,29 +3537,37 @@
     if (n > 0) { // まだ乗れない：理由とおすすめ
       ruleMode = 'normal'; $('ruleT').textContent = '🔒 環状線 β は、まだ乗れません';
       $('ruleL').innerHTML = ['🔄 環状線は、ライバル（ほかのプレイヤー・CPU）と席を取り合う、むずかしめのモード', '🚃 まずは「たちっぱ線（一人モード）」で、降りる人の見分け方と座り方に慣れよう', '🔓 たちっぱ線などを、あと ' + n + ' 回遊ぶと乗れるようになる'].map((t) => '<li>' + esc(t) + '</li>').join('');
-      $('ruleGo').textContent = '🚃 たちっぱ線で出発'; $('ruleBox').classList.remove('hidden'); track('環状線：まだ乗れない（あと' + n + '回）');
+      $('ruleGo').textContent = '🚃 たちっぱ線で出発'; $('ruleGo2').classList.add('hidden'); $('ruleGo3').classList.add('hidden'); $('ruleGo4').classList.add('hidden'); $('ruleGo5').classList.add('hidden'); $('ruleBox').classList.remove('hidden'); track('環状線：まだ乗れない（あと' + n + '回）');
       return;
     }
-    track('ホーム：環状線'); loopRideStart();
-  }); // 🔄 環状線（CPU が乗ってくる）がいちばん上・たちっぱ線は一人モード（2026-11-15・本人）
+    track('ホーム：環状線'); vsPick();
+  });
+  // 🆚 環状線＝たいせん（2026-12-16・本人：対戦版をスワリタイの環状線（β 調整中）にそのまま入れた）。押すと「4 人・2 人・フレンド戦」をえらぶ
+  function vsPick() {
+    ruleMode = 'vs4'; $('ruleT').textContent = '🆚 たいせん（β 調整中）';
+    $('ruleL').innerHTML = ['🕵 乗客にまぎれたライバルと 6 駅で点数を争う。良いことも悪いこと（財布をスる・殴る）もできる。くわしくは下の「？ たいせんのルール」', '👥 4 人：CPU 3 人と。見ている人が多いので、悪いことは見られやすい', '🆚 2 人：CPU 1 人と。証拠がないと通報が当たらない', '👫 フレンド戦：合言葉の部屋で友だちと（2〜4 人・空いた席は CPU）'].map((t) => '<li>' + esc(t) + '</li>').join('');
+    $('ruleGo').textContent = '👥 4 人で出発'; $('ruleGo2').classList.remove('hidden'); $('ruleGo3').classList.remove('hidden'); $('ruleGo4').classList.toggle('hidden', !onlineAvailable()); $('ruleGo5').classList.remove('hidden'); $('ruleBox').classList.remove('hidden');
+  }
+  const vsGo = (n) => { $('ruleBox').classList.add('hidden'); VS_N = n; track('たいせん：' + n + ' 人で出発'); loopRideStart(); }; // 🔄 環状線（CPU が乗ってくる）がいちばん上・たちっぱ線は一人モード（2026-11-15・本人）
   $('bStart').addEventListener('click', () => startGame('normal'));
+  $('ruleGo2').addEventListener('click', () => vsGo(2)); // 🆚 2 人対戦
+  $('ruleGo3').addEventListener('click', () => { $('ruleBox').classList.add('hidden'); if (!onlineAvailable()) { addToast('👫 フレンド戦は、公開しているサイトで遊べます', 'warn'); return; } track('たいせん：フレンド戦をひらいた'); vsRoomSet(true); OLSET.m = 'vs'; $('olSetPub').checked = false; openOnline(); }); // 🆚 フレンド戦
   $('bClassic').addEventListener('click', () => { track('ホーム：旧ダイヤ'); startGame('classic'); }); // 🕰 旧ダイヤ（大型アップデート前の遊び方・上級） // 最初はまず体験してもらう（チュートリアルは聞かない）
   // ？ルール（2026-11-15・本人）：ホームの環状線・たちっぱ線のボタンの右はしから、そのモードのルールを読める
   const RULES = {
-    loop: ['🔄 環状線 β（調整中）のルール', [
-      '🧪 まだβ版です。席の取り合い・CPU の強さ・ボス駅などのバランスを調整中で、遊び方がよく変わります',
-      '🚉 ホームからスタート。電車が来てドアが開いたら、乗りこんで空いている席を取り合う',
-      '🔄 12 駅でちょうど 1 周。どの駅から乗っても全部の駅を 1 回ずつ通る（駅の並びはその日みんな同じ）',
-      '👤 ほかのプレイヤーが走っている電車に途中の駅から乱入してくる（自分もほかの人の電車に乱入できる）。🤖 空いた席には CPU が乗ってくる（本物のプレイヤーの遊び方をまねている）。🔁 乗せてくれた人が降りても、次の駅で自分の電車に乗りかえて続く',
-      '🕵 ライバル（プレイヤーも CPU も）の見た目はふつうの乗客と同じ。動きで見破ろう',
-      '🎯 降りる人の前で 1.5 秒以上待ってから座れたら「読み的中」でスコア（続けて当てるほど大きく）。降りる合図（荷物・掲示板・時計）はカードに出ないので、しぐさで読む（👓 メガネのあいだは見える）',
-      '🧍 立っていると体力が減る。降りそうな人（掲示板チラ見・時計・荷物をまとめる）の前で待って、空いたら座る',
-      '🙏 席を譲る・落とし物を届ける・悪者を注意すると徳とスコア。徳はスキルに使える',
-      '👊 弱ったライバルにトドメでスコア +150（カルマもたまる）。落とし物を投げてもいい',
-      '🚨 殴られたら 20 秒以内にドア横の非常通報ボタンで通報 → 殴った人は連行',
-      '🎭 画面の右の「🎭 しぐさ」ボタン（PC は 8・9・0 キー）で、掲示板チラ見・時計・荷物をまとめる「ふり」ができる。降りるふりでライバル（CPU も）を前で待たせよう',
-      '💀 体力か精神が 0、カルマがいっぱい（連行）で終わり。倒れたあとは相手の視点で見続けられる',
-      '🏆 ランキング：今日・歴代（上位 10 人はリプレイが見られる）',
+    loop: ['🆚 たいせん（β 調整中）のルール', [
+      '🧪 2026-12-16 から、環状線は「たいせん」になりました。まだβ版で、バランスや遊び方がよく変わります',
+      '🆚 満員電車の乗客にまぎれたライバル（CPU・フレンド戦なら友だち）と、6 駅で点数を争う。4 人・2 人・フレンド戦（2〜4 人）',
+      '🕵 ライバルの見た目はふつうの乗客と同じで、名前も出ない。動きで見破ろう',
+      '🪑 降りそうな人のしぐさ（荷物・掲示板・時計）はカードに出る。席を取り合おう。座ると体力が戻る',
+      '🙏 良いこと（席を譲る・落とし物を届ける）も、😈 悪いこと（財布をスる・ライバルを殴る）も、どちらでも点になる',
+      '🫳 財布をスったら、次の駅を出るまで持っていれば +' + SW.VS.STEAL + '。終点で持っていると −' + SW.VS.STEAL + '。👛 近くの人のかばんにこっそり入れて、なすりつけもできる',
+      '🚨 停車中に 1 回、右の 🚨（R キー）でねらった人を通報。当たれば +' + SW.VS.REP_OK + '・やった人は −' + SW.VS.CAUGHT + '。外れたら −' + SW.VS.REP_NG,
+      '🔎 駅に着くと、財布をスられた乗客が犯人の見た目を 1 つ言う（ときどき覚えちがい）。👀 キョロキョロしている人はあやしい…かも',
+      '👊 ライバルを殴れる。体力 ' + SW.VS.KO_AT + ' 以下でもう一発で KO：相手の点の 20% をうばう。KO されても 5 秒で起き上がる。☂ 落とし物の傘は剣のように振れる',
+      '👴 変装中の悪いことは「お年寄りがやった」になる。変装しているお年寄りを通報すれば当たり',
+      '🏢 5 駅目は最終のボス駅',
+      '🏆 ランキングは調整中のためお休み',
     ]],
     classic: ['🕰 旧ダイヤ（前の遊び方）のルール', [
       '🕰 大型アップデート（2026-11-16）の前の遊び方。落とし物がいっぱい落ちて、拾って届けると徳とスコア',
@@ -3526,10 +3590,10 @@
     ]],
   };
   let ruleMode = '';
-  function ruleShow(k) { const R = RULES[k]; if (!R) return; ruleMode = k; $('ruleGo').textContent = k === 'loop' && loopLeft() > 0 ? '🚃 先にたちっぱ線で練習' : '出発する'; if (k === 'loop' && loopLeft() > 0) ruleMode = 'normal'; $('ruleT').textContent = R[0]; $('ruleL').innerHTML = R[1].map((t) => '<li>' + esc(t) + '</li>').join(''); $('ruleBox').classList.remove('hidden'); track('ルールを見た：' + k); }
+  function ruleShow(k) { const R = RULES[k]; if (!R) return; ruleMode = k; $('ruleGo2').classList.add('hidden'); $('ruleGo3').classList.add('hidden'); $('ruleGo4').classList.add('hidden'); $('ruleGo5').classList.add('hidden'); $('ruleGo').textContent = k === 'loop' && loopLeft() > 0 ? '🚃 先にたちっぱ線で練習' : '出発する'; if (k === 'loop' && loopLeft() > 0) ruleMode = 'normal'; $('ruleT').textContent = R[0]; $('ruleL').innerHTML = R[1].map((t) => '<li>' + esc(t) + '</li>').join(''); $('ruleBox').classList.remove('hidden'); track('ルールを見た：' + k); }
   document.querySelectorAll('#startBox .rq').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); ruleShow(b.dataset.rule); }));
   $('ruleBox').addEventListener('click', (e) => { if (e.target === $('ruleBox') || e.target.closest('.rbx')) $('ruleBox').classList.add('hidden'); });
-  $('ruleGo').addEventListener('click', () => { $('ruleBox').classList.add('hidden'); if (ruleMode === 'loop') { track('ルールから環状線'); loopRideStart(); } else startGame('normal'); });
+  $('ruleGo').addEventListener('click', () => { $('ruleBox').classList.add('hidden'); if (ruleMode === 'vs4') { vsGo(4); return; } if (ruleMode === 'loop') { track('ルールから環状線'); vsPick(); return; } else startGame('normal'); });
   // ---- チュートリアル
   const I = SW._internal;
   const TUT_STEPS = [
@@ -3921,7 +3985,7 @@
   $('bStat').addEventListener('click', () => { backTo = 'title'; renderStat(); show('stat'); track('ステータスを開いた'); });
   updateLvBadge();
   $('bRank').addEventListener('click', () => { backTo = 'title'; show('rank'); setRankTab(rankTab); track('ランキングを開いた'); });
-  $('tpvBtn').addEventListener('click', () => { TPVP = !TPVP; profile.tpvP = TPVP ? 1 : 0; saveProfile(); camYaw = null; $('tpvBtn').textContent = TPVP ? '👁' : '🎥'; addToast(TPVP ? '🎥 3人称にした（もう一度押すと 1人称）' : '👁 1人称にもどした', 'info'); track(TPVP ? '遊ぶとき3人称にした' : '遊ぶとき1人称にもどした'); });
+  $('tpvBtn').addEventListener('click', () => { const VS = G && SW.vsOn(G), nv = !tpvPlay(); if (VS) profile.tpvVs = nv ? 1 : 0; else { TPVP = nv; profile.tpvP = nv ? 1 : 0; } saveProfile(); camYaw = null; $('tpvBtn').textContent = nv ? '👁' : '🎥'; addToast(nv ? '🎥 3人称にした（もう一度押すと 1人称）' : '👁 1人称にもどした', 'info'); track(nv ? '遊ぶとき3人称にした' : '遊ぶとき1人称にもどした'); });
   $('tpvBtn').addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
   $('tpvBtn').textContent = profile.tpvP ? '👁' : '🎥';
   $('pauseBtn').addEventListener('click', () => pause());
@@ -4346,6 +4410,7 @@
       const fb = window.firebase;
       const app = fb.apps.length ? fb.app() : fb.initializeApp(FB_CONFIG);
       const auth = app.auth();
+      if (/[?&]emu\b/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !app.__emu) { app.__emu = 1; auth.useEmulator('http://127.0.0.1:9099'); app.database().useEmulator('127.0.0.1', 9000); } // 手元の Firebase エミュレーターで試す
       const prev = await new Promise(res => { const off = auth.onAuthStateChanged(u => { off(); res(u); }); });
       const user = prev || (await auth.signInAnonymously()).user;
       if (profile.fbUid !== user.uid) { profile.fbUid = user.uid; saveProfile(); if (lastResult) setShareHref(); } // シェアの招待の印に使う
@@ -5628,9 +5693,10 @@
   const LOOPQ = 'suwaritai/loopq', LOOP_JOIN_WAIT = 45000, LOOP_JOIN_PAD = 15000, LOOP_JOIN_MAX = 120000;
   // ⏸ 乱入は一旦止める（2026-11-18・本人：ホームで待っていると電車がいきなり目の前に出る・ホストが降りると乗りこんだ人まで終わる）。
   //   止めているあいだは、いつも自分の電車で CPU だけと乗る（loopq にも書かない）。電車が来る見た目とホストの引きつぎを作ったら true にもどす
-  const LOOP_JOIN_ON = true; // 2026-11-18：電車が走ってきて止まる見た目・ホストが降りたら乗りかえる、を作ったのでもどした
+  const LOOP_JOIN_ON = false; // 2026-12-16：環状線をたいせん（始発から 4 人そろって乗る）にしたので、乱入は止めた。前は true // 2026-11-18：電車が走ってきて止まる見た目・ホストが降りたら乗りかえる、を作ったのでもどした
   const loopOnline = () => LOOP_JOIN_ON && !inClaude && (NET_LOCAL || fbAllowed);
   const fairStr = () => SW.STATS.map((d) => SW.capStats(profile.st, SW.STAT_CAP_FAIR)[d.key]).join(',');
+  let VS_N = 4; // 🆚 何人で対戦するか（2 か 4・2026-12-15・本人）
   async function loopRideStart() {
     if (MP.active || MP.joining) return;
     if (loopOnline()) {
@@ -5677,7 +5743,7 @@
     }
     MP.isHost = true; MP.code = code; MP.uid = N.uid; MP.hostUid = N.uid; MP.loopNet = online;
     MP.offs.push(N.on(roomP(code) + '/state', (v) => mpOnState(v)));
-    const players = [{ uid: N.uid, name: rankName().slice(0, 12), cpu: false, st: fairStr() }].concat([0, 1, 2].map((k) => ({ uid: 'cpu' + k, name: '…', cpu: true, lv: 2, st: '' })));
+    const players = [{ uid: N.uid, name: rankName().slice(0, 12), cpu: false, st: fairStr() }].concat([0, 1, 2].slice(0, VS_N - 1).map((k) => ({ uid: 'cpu' + k, name: '…', cpu: true, lv: 2, st: '' })));
     const state0 = { s: 'play', seed: (Math.random() * 1e9) | 0, players, cpu: true, mode: 'vs', survival: 0, lv: 2, rated: false, loop: cont ? { day: todayKey(), start: cont.start, len: cont.len } : { day: todayKey() }, riders, platStart: 1, t: Date.now() };
     try { await N.update(roomP(code), online ? { host: N.uid, created: N.TS, state: state0 } : { host: N.uid, state: state0 }); }
     catch (e) { if (online) return loopHost(false, cont); throw e; }
@@ -5807,7 +5873,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && MP.snapAt) MP.snapAt = Date.now(); }); // 自分のアプリが裏から戻ったときは、少し待ってから見る
   function loopCont() {
     const g = G, me = g && g.players[MP.me];
-    if (!g || !me || me.out || g.over || !g.loop || MP.spect) return null;
+    if (!g || !me || me.out || g.over || !g.loop || MP.spect || SW.vsOn(g)) return null; // 🆚 たいせんは乗りかえなし
     const at = g.phase === 'stop' ? g.station : g.station + 1, len = SW.lastStation(g) - at;
     if (len < 1) return null; // 1 駅でも残っていれば乗りかえる（2026-11-18・本人）
     const pl = me.pl;
@@ -5873,8 +5939,12 @@
     $('olMenu').classList.toggle('hidden', !!MP.code); $('olSetup').classList.add('hidden'); $('olRoom').classList.toggle('hidden', !MP.code);
     track('オンライン：画面を開いた');
   }
-  $('bOnline').classList.toggle('hidden', !onlineAvailable());
-  $('bOnline').addEventListener('click', openOnline);
+  $('bOnline').classList.remove('hidden'); // 🆚 たいせんは CPU とならどこでも遊べる
+  $('bOnline').addEventListener('click', () => { track('ホーム：たいせん'); vsPick(); }); // 🆚 2026-12-16・本人：「オンライン（β 調整中）」をたいせんにした。前のオンラインは、えらぶ画面のいちばん下から
+  $('ruleGo5').addEventListener('click', () => { ruleShow('loop'); ruleMode = 'vs4'; $('ruleGo').textContent = '👥 4 人で出発'; });
+  $('ruleGo4').addEventListener('click', () => { $('ruleBox').classList.add('hidden'); track('たいせん：前のオンラインをひらいた'); vsRoomSet(false); openOnline(); });
+  let VSROOM = false; // 🆚 環状線（たいせん）のフレンド戦の部屋を作るか
+  function vsRoomSet(on) { VSROOM = !!on; document.body.classList.toggle('vsRoom', VSROOM); }
   // 🚪 部屋をつくる前にルールを決める（2026-11-16・本人：部屋を作ってから変えるのではなく、先に決めてから作る）
   const OLSET = { m: 'vs', o: 0 };
   function olSetRender() {
@@ -5925,6 +5995,8 @@
   // 🎭 しぐさのボタン（だれがプレイヤーか分からないモードだけ）
   $('bGest').addEventListener('click', (e) => { e.stopPropagation(); $('gestPop').classList.toggle('hidden'); });
   $('gestPop').querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); initAudio(); if (state === 'play') { inp.gesture = b.dataset.g; track('しぐさ：' + b.dataset.g); } $('gestPop').classList.add('hidden'); }));
+  for (const ev of ['touchstart', 'touchend', 'mousedown']) $('vsRepB').addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  $('vsRepB').addEventListener('click', (e) => { e.stopPropagation(); if (state === 'play') inp.vsRep = true; });
   for (const ev of ['touchstart', 'touchend', 'mousedown']) $('gestW').addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   $('mpToRes').addEventListener('click', () => { $('mpOut').classList.add('hidden'); if (MP.loopNet && !MP.isHost) { followEnd(); loopGuestEnd(); return; } followEnd(); });
   $('mpQuit').addEventListener('click', () => mpLeave(false));
@@ -5998,6 +6070,7 @@
     const st0 = MP.state || {}, opn = MP.isHost ? MP.openSel : !!st0.open, pb = MP.isHost ? MP.pubSel : st0.pub !== 0;
     $('olRule').textContent = (md === 'coop' ? '🤝 共闘' : '⚔ 対戦') + '・' + (opn ? '🌐 だれでも入れる' : '🔒 友だちだけ') + (pb ? '・🎬 公開' : '');
     $('olModeNote').textContent = md === 'coop' ? '🤝 共闘：みんなの合計がチームのスコア。倒れた仲間は徳で復活。人数ごとのランキングに載ります' : '⚔ 対戦：いちばんスコアが高い人の勝ち（脱落なし・倒れたらスコア半分からやり直し）';
+    if (VSROOM) { $('olRule').textContent = '🆚 たいせん・🔒 友だちだけ'; $('olModeNote').textContent = '🆚 6 駅で、いちばん点数が高い人の勝ち（KO されても 5 秒で起き上がる）'; }
     $('olStart').classList.toggle('hidden', !MP.isHost);
     $('olWait').textContent = MP.spect ? '👀 観戦で入っています。試合が始まると見られます' : MP.isHost ? (mem.length < 2 ? 'ほかの人が入るのを待っています（合言葉を送ってね）' : '') : 'ホストがスタートするのを待っています…';
   }
@@ -6022,6 +6095,17 @@
     const N = await net();
     const mem = mpSortedMembers();
     const players = mem.map(([uid, m]) => ({ uid, name: dispName(m.n, uid).slice(0, 12), cpu: false, st: String(m.s || '') }));
+    if (VSROOM) { // 🆚 環状線（たいせん）のフレンド戦
+    // 🆚 対戦版のフレンド戦（2026-12-15・本人）：環状線の対戦ルール（6 駅・通報・KO・変装）で。「空いた席は CPU で埋める」なら 4 人になるまで CPU
+      const vsCpu = $('olCpu').checked;
+      track('たいせん：フレンド戦を始めた（' + players.length + ' 人' + (vsCpu ? '・CPU で埋める' : '') + '）');
+      if (vsCpu) for (let k = 0; players.length < 4; k++) players.push({ uid: 'cpu' + k, name: CPU_NAMES[k], cpu: true, lv: 2, st: '' });
+      if (players.filter((p) => !p.cpu).length < 2) { olNote('2 人そろったら始められます（合言葉を友だちに送ってね）'); return; }
+      try {
+        await N.remove(roomP(MP.code) + '/snap');
+        await N.update(roomP(MP.code), { state: { s: 'play', seed: (Math.random() * 1e9) | 0, players, cpu: vsCpu, mode: 'vs', loop: { day: todayKey() }, riders: CPU_NAMES.map((n) => ({ n, y: '' })), rated: false, survival: 0, platStart: 1, pub: 0 && MP.pubSel ? 1 : 0, t: N.TS } }); // 🚉 オンラインもホームスタート（2026-11-15・本人）・🎬 みんなの試合に公開するか // レート戦は生き残り（倒れたら即脱落・2026-11-13・本人）。フレンド戦は今までどおり何度でもやり直し
+    } catch (e) { olNote('スタートできませんでした（' + (e && e.message || e) + '）'); }
+    return; }
     $('olCpu').checked = false; // オンラインは CPU なし（2026-11-11 本人：フレンド戦・ランダムマッチ・レート戦どれもいらない）
     if (players.length < 2) { olNote('2 人そろったら始められます（合言葉を友だちに送ってね）'); return; }
     try {
@@ -6074,7 +6158,7 @@
     const p = MP.players[i], v = MP.remote[p.uid], P = G.players[i];
     if (!v) return {};
     let L = MP.last[p.uid];
-    if (!L) L = MP.last[p.uid] = { a: v.a || 0, p: v.p || 0, bp: v.bp || 0, fs: v.fs || 0, sk: v.sk ? v.sk[0] : 0, th: v.th ? v.th[0] : 0, ge: v.ge ? v.ge[0] : 0 };
+    if (!L) L = MP.last[p.uid] = { a: v.a || 0, p: v.p || 0, bp: v.bp || 0, fs: v.fs || 0, sk: v.sk ? v.sk[0] : 0, th: v.th ? v.th[0] : 0, ge: v.ge ? v.ge[0] : 0, rp: v.rp || 0 };
     const r = { yaw: v.yaw, pitch: v.pitch, brace: !!v.b, pos: v.pos, mv: !!v.mv };
     if ((v.a || 0) > L.a) { r.action = true; L.a = v.a; }
     if ((v.p || 0) > L.p) { r.punch = true; L.p = v.p; }
@@ -6083,6 +6167,7 @@
     if (v.sk && v.sk[0] > L.sk) { r.skill = v.sk[1]; L.sk = v.sk[0]; }
     if (v.ge && v.ge[0] > (L.ge || 0)) { if (L.ge != null) r.gesture = String(v.ge[1] || ''); L.ge = v.ge[0]; }
     if (v.th && v.th[0] > (L.th || 0)) { r.throwPow = Math.max(0, Math.min(1, +v.th[1] || 0)); L.th = v.th[0]; }
+    if ((v.rp || 0) > (L.rp || 0)) { r.vsRep = true; L.rp = v.rp; } // 🆚 通報（照準はホストが計算）
     if (v.gh && P.out) P.ghost = true;
     return r;
   }
@@ -6091,10 +6176,8 @@
   // 🕵 プレイヤーはふつうの乗客にまぎれている（2026-11-15・本人：だれがプレイヤーか分からないドキドキ）。⚔ 対戦・レート戦・CPU 戦・環状線のとき：
   //   頭の上の名札は出さず、服もふつうの乗客と同じ。狙っても「サラリーマン」などにしか見えない（近くでも・メガネでも分からない。本人：動きで見極めるのが人狼みたいで楽しい）。共闘・観戦・リプレイはいつもどおり
   const plHidden = (g) => !!(g && g.multi && !g.coop && MP.active && !MP.spect && MP.follow < 0 && !(RP.active && RP.mp)); // 脱落して相手を見ているあいだは、答え合わせで名札を出す
-  function plLook(i, P) { // ふつうの乗客と同じような見た目（その試合・その席の人で決まる）
-    let h = ((G ? G.seed : 1) ^ ((P.rid || 0) * 7919 + i * 104729)) >>> 0; const R = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296; }, pk = (a) => a[Math.floor(R() * a.length)];
-    const female = R() < 0.45, tops = female ? ['#e6e6e2', '#1b1b1d', '#d983a6', '#7fbfe0', '#6c7078', '#7a5534'] : ['#1f2a44', '#1b1b1d', '#6c7078', '#2f5fae', '#3e7a48', '#e6e6e2'];
-    return { female, type: female ? 'ol' : 'salaryman', h: female ? 1.52 + R() * 0.15 : 1.64 + R() * 0.18, look: { top: pk(tops), bottom: pk(['#1f2a44', '#1b1b1d', '#22252c', '#3a3f4a']), skin: pk(['#f1c9a5', '#e8b88f', '#d9a27a', '#f5d6bc', '#e3b394']), hair: pk(['#1d1612', '#2b2018', '#3a2a1e', '#5a3d25']), hairStyle: female ? pk(['long', 'bob', 'pony', 'bun']) : pk(['short', 'short', 'side', 'buzz']), glasses: R() < 0.25, mask: R() < 0.1, bag: R() < 0.5, tie: !female && R() < 0.6 ? pk(['#8a2a2a', '#2a3f8a', '#3a6a3a', '#777']) : null, topName: '' } };
+  function plLook(i, P) { // ふつうの乗客と同じような見た目（その試合・その席の人で決まる）。🔎 手がかり（logic.js の vsClue）と同じものを使う
+    return SW.vsLookGen(((G ? G.seed : 1) ^ ((P.rid || 0) * 7919 + i * 104729)) >>> 0);
   }
   function playerObs(g, j, V) {
     const P = g.players[j], s = P.pl.stamina; V = V || g.player;
@@ -6129,7 +6212,7 @@
     return [r2(b.x), r2(b.z), r2(b.yaw), r2(b.pitch), b.seat, Math.round(b.stamina * 10) / 10, Math.round(b.karma), b.toku, b.earned, b.combo, Math.round((g.t - b.lastDeedT) * 10),
         P.out ? 1 : 0, P.ghost ? 1 : 0, b.carrying ? [b.carrying.key, b.carrying.name, b.carrying.hint || '', b.carrying.owner == null ? -1 : b.carrying.owner, (b.carrying.ownerLeaving ? 1 : 0) | (b.carrying.ownerGone ? 2 : 0)] : 0, b.buffs, b.mode || '', Math.round(b.modeT * 10), Math.round(b.punchAnim * 100), b.braceHeld ? 1 : 0, b.fakeSleep ? 1 : 0,
         Math.round(b.stagger * 10), Math.round(b.hitFlash * 10), P.prompt ? P.prompt.label : '', P.prompt ? P.prompt.act : '', aim, P.result ? P.result.cause : '', P.tricks, obs, P.result ? (P.result.text || '') : '', b.drinkCount, Math.round(b.confessCD * 10), Math.round(b.mind), b.nav == null ? -1 : b.nav,
-        b.ganimT > 0 ? (b.ganim === 'watch' ? 2 : 1) : 0, Math.round((b.ganimT || 0) * 10), b.gpack > g.t ? 1 : 0, b.plat ? 1 : 0];
+        b.ganimT > 0 ? (b.ganim === 'watch' ? 2 : 1) : 0, Math.round((b.ganimT || 0) * 10), b.gpack > g.t ? 1 : 0, b.plat ? 1 : 0, (b.vsBag || []).filter((w) => w.known).map((w) => w.by === g.players.indexOf(P) ? 1 : 0)];
   }
   function mpSendSnap() {
     const g = G; MP.k++;
@@ -6207,12 +6290,14 @@
     const b = P.pl;
     b.seat = a[4]; b.stamina = a[5]; b.karma = a[6]; b.toku = a[7]; b.earned = a[8]; b.combo = a[9]; b.lastDeedT = g.t - a[10] / 10;
     P.out = !!a[11]; P.ghost = !!a[12];
-    b.carrying = a[13] ? { key: a[13][0], name: a[13][1], hint: a[13][2] || '', owner: a[13][3] >= 0 ? a[13][3] : null, ownerLeaving: !!(a[13][4] & 1), ownerGone: !!(a[13][4] & 2) } : null; b.buffs = a[14] || {}; b.mode = a[15] || null; b.modeT = a[16] / 10; b.punchAnim = a[17] / 100;
+    b.carrying = a[13] ? { key: a[13][0], name: a[13][1], hint: a[13][2] || '', owner: a[13][3] >= 0 ? a[13][3] : null, ownerLeaving: !!(a[13][4] & 1), ownerGone: !!(a[13][4] & 2), weapon: a[13][0] === 'umbrella' ? 3 : 0 } : null; // ☂ 傘は武器
+    b.buffs = a[14] || {}; b.mode = a[15] || null; b.modeT = a[16] / 10; b.punchAnim = a[17] / 100; // （2026-12-16：傘を足したときにコメントの中に入っていて、友だちの画面に変装などが届いていなかった）
     b.braceHeld = !!a[18]; b.fakeSleep = !!a[19]; b.stagger = a[20] / 10; b.hitFlash = a[21] / 10;
     P.prompt = a[22] ? { label: a[22], act: a[23] } : null; P.aim = a[24]; P.tricks = a[26];
     if (a[25]) P.result = { cause: a[25], text: a[28] || '' }; b.drinkCount = a[29] || 0; b.confessCD = (a[30] || 0) / 10; b.mind = a[31] == null ? 100 : a[31]; b.nav = a[32] == null ? -1 : a[32];
     if (b.plat && !a[36]) { b.plat = false; b.x = a[0] / 100; b.z = a[1] / 100; } else b.plat = !!a[36]; // 🚉 ホームから車内へ（ドアが閉まって駆け込んだときもホストに合わせる）
     b.ganim = a[33] === 2 ? 'watch' : 'board'; b.ganimT = (a[34] || 0) / 10; b.gpack = a[35] ? g.t + 1 : 0; // 🎭 しぐさ（見た目だけ）
+    b.vsBag = (a[37] || []).map((m) => ({ known: true, by: m ? g.players.indexOf(P) : -1 })); // 👛 自分のかばんの財布（見た目だけ）
   }
   function mpApply(snap) {
     if (MP.joinSt === -1 && G && snap.st != null) MP.joinSt = snap.st; // 乱入した駅（結果の駅数に使う）
@@ -6296,11 +6381,12 @@
       if (li.throwPow != null) { MP.cnt.th = (MP.cnt.th || 0) + 1; MP.thPow = li.throwPow; } if (li.action) MP.cnt.a++; if (li.punch) MP.cnt.p++; if (li.bracePressed) MP.cnt.bp++; if (li.fakeSleep) MP.cnt.fs++;
       if (li.skill != null && li.skill >= 0) { MP.cnt.sk++; MP.skIdx = li.skill; }
       if (li.gesture) { MP.cnt.ge = (MP.cnt.ge || 0) + 1; MP.geK = li.gesture; }
-      const edge = !!li.gesture || li.throwPow != null || li.action || li.punch || li.bracePressed || li.fakeSleep || (li.skill != null && li.skill >= 0);
+      if (li.vsRep) MP.cnt.rp = (MP.cnt.rp || 0) + 1;
+      const edge = !!li.vsRep || !!li.gesture || li.throwPow != null || li.action || li.punch || li.bracePressed || li.fakeSleep || (li.skill != null && li.skill >= 0);
       MP.sendT -= dt;
       if (!MP.spect && (MP.sendT <= 0 || edge)) {
         MP.sendT = 0.1;
-        const v = { pos: [r2(b.x) / 100, r2(b.z) / 100], mv: mv ? 1 : 0, yaw: r2(b.yaw) / 100, pitch: r2(b.pitch) / 100, b: li.brace ? 1 : 0, a: MP.cnt.a, p: MP.cnt.p, bp: MP.cnt.bp, fs: MP.cnt.fs, sk: [MP.cnt.sk, MP.skIdx], th: [MP.cnt.th || 0, Math.round((MP.thPow || 0) * 100) / 100], gh: MP.ghost ? 1 : 0, ge: [MP.cnt.ge || 0, MP.geK || ''] };
+        const v = { rp: MP.cnt.rp || 0, pos: [r2(b.x) / 100, r2(b.z) / 100], mv: mv ? 1 : 0, yaw: r2(b.yaw) / 100, pitch: r2(b.pitch) / 100, b: li.brace ? 1 : 0, a: MP.cnt.a, p: MP.cnt.p, bp: MP.cnt.bp, fs: MP.cnt.fs, sk: [MP.cnt.sk, MP.skIdx], th: [MP.cnt.th || 0, Math.round((MP.thPow || 0) * 100) / 100], gh: MP.ghost ? 1 : 0, ge: [MP.cnt.ge || 0, MP.geK || ''] };
         net().then((N) => N.set(roomP(MP.code) + '/inputs/' + MP.uid, v)).catch(() => { });
       }
       // ほかの人・乗客をなめらかに動かす
@@ -6366,12 +6452,12 @@
       return `<div class="mpr ${me ? 'me' : ''}"><span class="n">${k + 1}</span><i style="background:${MPCOL[r.i]}"></i><span class="nm">${nameHtml(r.name)}${r.cpu ? ' 🤖' : tagHtml(r.uid)}${me ? ' <span class="pill">あなた</span>' : ''}<small>${esc(extra)}</small></span><span class="sc">${r.score}</span></div>`;
     }).join('');
     $('mpResNote').textContent = myRank === 1 ? '🎉 あなたの勝ち！' : myRank ? 'あなたは ' + myRank + ' 位' : '';
-    $('mpResT').textContent = v.coop ? '🤝 共闘の結果' : MP.loopRide ? '🔄 環状線β の結果' : MP.cpuMode ? '🤖 CPU 戦（' + CPU_LVJ[MP.cpuLv] + '）の結果' : '🏁 オンライン対戦の結果';
-    $('mpAgain').textContent = MP.loopRide ? 'もう一回（環状線）' : MP.cpuMode ? 'もう一回（' + CPU_LVJ[MP.cpuLv] + '）' : 'もう一回（同じ部屋で）'; $('mpLeave').textContent = MP.cpuMode ? 'タイトルへ' : '部屋を出る';
+    $('mpResT').textContent = v.coop ? '🤝 共闘の結果' : G && SW.vsOn(G) && !MP.loopRide ? '🆚 たいせん（フレンド戦）の結果' : MP.loopRide ? '🆚 たいせんの結果' : MP.cpuMode ? '🤖 CPU 戦（' + CPU_LVJ[MP.cpuLv] + '）の結果' : '🏁 オンライン対戦の結果';
+    $('mpAgain').textContent = MP.loopRide ? 'もう一回（' + VS_N + ' 人）' : MP.cpuMode ? 'もう一回（' + CPU_LVJ[MP.cpuLv] + '）' : 'もう一回（同じ部屋で）'; $('mpLeave').textContent = MP.cpuMode ? 'タイトルへ' : '部屋を出る';
     if (MP.loopRide) {
       const meR = res.find((r) => r.uid === MP.uid) || {};
-      $('mpResNote').innerHTML = (meR.cause === 'clear' ? '🏁 1 周した！ ' : '💀 ' + (causeJa[meR.cause] || '脱落') + '… ') + '<b>' + (meR.score || 0) + ' 点</b><br>一緒に乗った ' + (res.length - 1) + ' 人（🤖 CPU ' + res.filter((r) => r.cpu).length + '・👤 プレイヤー ' + res.filter((r) => !r.cpu && r.uid !== MP.uid).length + '）の中で ' + myRank + ' 位';
-      track('環状線（CPU あり）：' + (meR.cause === 'clear' ? '1 周' : '脱落') + '・' + myRank + '位');
+      $('mpResNote').innerHTML = (meR.cause === 'clear' ? (G && SW.vsOn(G) ? '🏁 最後まで乗った！ ' : '🏁 1 周した！ ') : '💀 ' + (causeJa[meR.cause] || '脱落') + '… ') + '<b>' + (meR.score || 0) + ' 点</b><br>一緒に乗った ' + (res.length - 1) + ' 人（🤖 CPU ' + res.filter((r) => r.cpu).length + '・👤 プレイヤー ' + res.filter((r) => !r.cpu && r.uid !== MP.uid).length + '）の中で ' + myRank + ' 位';
+      track((G && SW.vsOn(G) ? 'たいせん（' + res.length + '人）：' : '環状線（CPU あり）：') + (meR.cause === 'clear' ? '1 周' : '脱落') + '・' + myRank + '位');
     } else if (MP.cpuMode) {
       const meR = res.find((r) => r.uid === MP.uid) || {}, alive = res.filter((r) => r.alive).length;
       $('mpResNote').textContent = myRank === 1 ? '🎉 生き残って勝利！' + (alive === 1 ? '（最後の 1 人）' : '') : meR.alive ? '終点までは生き残った！ でも徳で負けた… ' + myRank + ' 位' : '💀 脱落… ' + myRank + ' 位';
@@ -6390,7 +6476,7 @@
         shareBox($('mpNudge'), R, MP.loopRide ? '環状線の結果' : MP.cpuMode ? 'CPU 戦の結果' : 'オンライン結果');
       } else $('mpNudge').classList.add('hidden');
     }
-    if (MP.loopRide) loopSubmit(res.find((r) => r.uid === MP.uid) || {}, rec); // 🏆 環状線のランキング（rec を作ったあとで。前は先に呼んでいてエラーで止まっていた）
+    if (MP.loopRide && !(G && SW.vsOn(G))) loopSubmit(res.find((r) => r.uid === MP.uid) || {}, rec); // 🏆 環状線のランキング（rec を作ったあとで。前は先に呼んでいてエラーで止まっていた）
     if (MP.isHost && MP.pub && !MP.cpuMode) rpfUpload(rec, res, v);
     if (v.coop) { // 共闘：チームのスコア。人間だけ（CPU なし）なら人数ごとのランキングに載せる（ホストが送る）
       const humans = MP.players.filter((p) => !p.cpu), ok = humans.length === MP.players.length && humans.length >= 2;
@@ -6549,7 +6635,8 @@
   let TPV = !!profile.tpv, selfH = null, selfHD = null, camYaw = null;
   const tpvWatch = () => (TPV && (RP.active || (MP.active && MP.spect))) || !!window.__tpvForce;
   let TPVP = !!profile.tpvP; // 遊ぶときの 3 人称（リプレイ・観戦の TPV とは別に覚える）
-  const tpvOn = () => tpvWatch() || (TPVP && state === 'play' && !RP.active && !(MP.active && MP.spect)); // 🎥 遊んでいるときも 3 人称にできる（2026-12-01・本人）。画面右上の 🎥／キーボードの V // __tpvForce：見た目を確かめる用
+  const tpvPlay = () => G && SW.vsOn(G) ? profile.tpvVs == null || !!profile.tpvVs : TPVP; // 🆚 たいせんは、はじめから肩ごしの 3 人称（ふだんの遊びとは別に覚える・2026-12-16）
+  const tpvOn = () => tpvWatch() || (tpvPlay() && state === 'play' && !RP.active && !(MP.active && MP.spect)); // 🎥 遊んでいるときも 3 人称にできる（2026-12-01・本人）。画面右上の 🎥／キーボードの V // __tpvForce：見た目を確かめる用
   function setTpv(on) {
     TPV = on; profile.tpv = on ? 1 : 0; saveProfile(); camYaw = null;
     document.body.classList.toggle('tpv', tpvWatch());
@@ -6567,6 +6654,7 @@
   function updateSelfFig(g, dt, now) {
     const on = tpvOn() || disgCut > 0; document.body.classList.toggle('tpv', tpvWatch() || disgCut > 0 || (on && g.player.seat >= 0)); // 座っているときの 3 人称は通路から映すので、照準は出さない // 照準を消すのは見ているときだけ（遊ぶときは照準を出す）
     if (!on) { if (selfH) selfH.root.visible = false; if (selfHD) selfHD.root.visible = false; return; }
+    if (!selfH && SW.vsOn(g) && g.players[MP.me]) selfH = buildHuman(fakePerson(-99, plLook(MP.me, g.players[MP.me]))); // 🆚 自分も、ほかの人から見える姿（乗客と同じ）で映す
     if (!selfH) selfH = buildHuman(fakePerson(-99, { h: 1.72, look: { top: '#e0703a', bottom: '#22252c', skin: '#f1c9a5', hair: '#1d1612', hairStyle: 'short', topName: 'オレンジ' } }));
     const b = g.player;
     // 変装（👴）しているあいだは、お年寄りの姿で映す
@@ -6581,6 +6669,8 @@
     fp.expr = b.stamina <= 20 ? 'sick' : b.stamina < 45 ? 'worried' : b.punchAnim > 0 ? 'angry' : 'neutral'; fp.exprT = 1;
     poseHuman(H, g, dt, now);
     if (b.punchAnim > 0 && b.seat < 0) { H.armR.sh.rotation.set(-1.55, 0, 0); H.armR.el.rotation.x = -0.1; }
+    if (b.vsPick > 0 && b.seat < 0) { H.armR.sh.rotation.set(-0.8, 0, 0.2); H.armR.el.rotation.x = -0.6; } // 🆚 スる手
+    umbPose(H, b); // ☂
     if (b.braceHeld && b.seat < 0) { H.armR.sh.rotation.set(-2.85, 0, 0.12); H.armL.sh.rotation.set(-2.85, 0, -0.12); }
     faceState(H, g, now);
   }
@@ -6611,9 +6701,9 @@
     const AV = rpm ? RP.mp.av : MP.avatars, ME = avMe();
     g.players.forEach((P, i) => {
       let A = AV[i];
-      if (A && P.rid && A.rid !== P.rid) { scene.remove(A.H.root); if (A.tag) scene.remove(A.tag); if (A.HD) scene.remove(A.HD.root); A = AV[i] = null; } // 環状線：別の CPU が乗ってきた
+      if (A && P.rid && A.rid !== P.rid) { if (A.eye) scene.remove(A.eye); scene.remove(A.H.root); if (A.tag) scene.remove(A.tag); if (A.HD) scene.remove(A.HD.root); A = AV[i] = null; } // 環状線：別の CPU が乗ってきた
       const show = i !== ME && (!P.out || P.down); // 共闘で倒れている仲間も見せる（床に倒れた姿）
-      if (!show) { if (A) { A.H.root.visible = false; if (A.tag) A.tag.visible = false; if (A.gl) A.gl.visible = false; if (A.HD) A.HD.root.visible = false; } return; }
+      if (!show) { if (A) { if (A.eye) A.eye.visible = false; A.H.root.visible = false; if (A.tag) A.tag.visible = false; if (A.gl) A.gl.visible = false; if (A.HD) A.HD.root.visible = false; } return; }
       const hid = plHidden(g);
       if (A && A.hid !== hid) { scene.remove(A.H.root); if (A.tag) scene.remove(A.tag); if (A.HD) scene.remove(A.HD.root); A = AV[i] = null; }
       if (!A) {
@@ -6654,6 +6744,11 @@
       fp.expr = P.down ? 'dazed' : b.stamina <= 20 ? 'sick' : b.stamina < 45 ? 'worried' : b.punchAnim > 0 ? 'angry' : 'neutral'; fp.exprT = 1;
       poseHuman(A.H, g, dt, now);
       if (b.punchAnim > 0 && b.seat < 0) { A.H.armR.sh.rotation.set(-1.55, 0, 0); A.H.armR.el.rotation.x = -0.1; }
+      if (b.vsPick > 0 && b.seat < 0) { A.H.armR.sh.rotation.set(-0.8, 0, 0.2); A.H.armR.el.rotation.x = -0.6; } // 🆚 スる手
+      umbPose(A.H, b); // ☂
+      { const mp = g.players[ME] && g.players[ME].pl, on = !!(mp && mp.vsSeen && mp.vsSeen[i] > g.t) && !P.down; // 🆚 スるのを見た人の頭の上に 👀
+        if (on && !A.eye) { A.eye = makeSpriteText('👀 スった！', { bg: '#c0392b', fg: '#fff', noTail: true }); A.eye.scale.set(0.62, 0.155, 1); scene.add(A.eye); }
+        if (A.eye) { A.eye.visible = on; if (on) A.eye.position.set(fp.x, (b.seat >= 0 ? 1.0 : fp.h * 0.93) + 0.55, fp.z); } }
       if (Math.hypot(b.x - g.player.x, b.z - g.player.z) < 11) faceState(A.H, g, now);
       A.tag.position.set(fp.x, P.down ? 0.75 : (b.seat >= 0 ? 1.0 : fp.h * 0.93) + 0.38, fp.z);
     });
@@ -6690,8 +6785,8 @@
       faceTick(dt);
       const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + inp.joyX;
       const mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - inp.joyY;
-      const li = { mx, mz, yaw: inp.yaw, pitch: inp.pitch, action: inp.action, punch: inp.punch, brace: !!keys.Space || inp.braceTouch, bracePressed: inp.bracePressed, fakeSleep: inp.fakeSleep, skill: inp.skill, throwPow: inp.throwPow, gesture: inp.gesture, gaze: inp.gaze };
-      inp.action = inp.punch = inp.bracePressed = inp.fakeSleep = inp.gaze = false; inp.skill = -1; inp.throwPow = null; inp.gesture = null;
+      const li = { mx, mz, yaw: inp.yaw, pitch: inp.pitch, action: inp.action, punch: inp.punch, brace: !!keys.Space || inp.braceTouch, bracePressed: inp.bracePressed, fakeSleep: inp.fakeSleep, skill: inp.skill, throwPow: inp.throwPow, gesture: inp.gesture, gaze: inp.gaze, vsRep: inp.vsRep };
+      inp.action = inp.punch = inp.bracePressed = inp.fakeSleep = inp.gaze = false; inp.skill = -1; inp.throwPow = null; inp.gesture = null; inp.vsRep = false;
       mpFrame(dt, t, li);
       if (MP.active && MP.loopNet && !MP.isHost && !MP.spect && !document.hidden && MP.snapAt && Date.now() - MP.snapAt > LOOP_STALL) loopHostLost('止まった'); // ホストのアプリが裏に回った など
       if (MP.active && G) {
@@ -6709,11 +6804,11 @@
       faceTick(dt);
       const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + inp.joyX;
       const mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - inp.joyY;
-      const li = { mx, mz, yaw: inp.yaw, pitch: inp.pitch, action: inp.action, punch: inp.punch, brace: !!keys.Space || inp.braceTouch, bracePressed: inp.bracePressed, fakeSleep: inp.fakeSleep, skill: inp.skill, throwPow: inp.throwPow, gesture: inp.gesture, gaze: inp.gaze };
+      const li = { mx, mz, yaw: inp.yaw, pitch: inp.pitch, action: inp.action, punch: inp.punch, brace: !!keys.Space || inp.braceTouch, bracePressed: inp.bracePressed, fakeSleep: inp.fakeSleep, skill: inp.skill, throwPow: inp.throwPow, gesture: inp.gesture, gaze: inp.gaze, vsRep: inp.vsRep };
       const stop = hitStop > 0; // 💥 ヒットストップ：止めているあいだは決まりを進めない（押したボタンはとっておく）
       if (stop) hitStop -= dt;
       else {
-        inp.action = inp.punch = inp.bracePressed = inp.fakeSleep = inp.gaze = false; inp.skill = -1; inp.throwPow = null; inp.gesture = null;
+        inp.action = inp.punch = inp.bracePressed = inp.fakeSleep = inp.gaze = false; inp.skill = -1; inp.throwPow = null; inp.gesture = null; inp.vsRep = false;
         const sd = slowT > 0 ? (slowT -= dt, dt * 0.35) : dt;
         if (!G.over) SW.update(G, sd, li);
       }
@@ -6762,5 +6857,5 @@
   }
   if (document.fonts && document.fonts.ready) Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(boot); else boot();
   // テスト用
-  window.__SW = { rpBegin: (d, o) => rpBegin(d, o), rpSeekTo: (t) => rpSeekTo(t), get RP() { return RP; }, viewNow: (k) => { VW.k = null; if (G) { viewSetup(G, k); VW.tr = 1; } }, setTod: (k) => { todForce = k; todKey = ''; applyTod(); }, get VW() { return VW; }, loopRideStart: () => loopRideStart(), get AW() { return AW; }, get humans() { return humans; }, hardTip, avatarUrl, makeName, camera, tapFace, mpTick: (dt) => { if (MP.active && G) { mpFrame(dt, performance.now() / 1000, { yaw: inp.yaw, pitch: inp.pitch }); handleEvents(G); } }, get MP() { return MP; }, playLandscape, toggleFullscreen, inp, AU, sfx, trainSpeed, VMAX, get G() { return G; }, get state() { return state; }, startGame, titleScreen, humans, profile, finishGame: () => finishGame(), get TUT() { return TUT; }, shareImg: async () => (await drawShareImage(lastResult)).toDataURL('image/jpeg', 0.9), shareText: () => shareText(lastResult), punchLine, get lastResult() { return lastResult; } };
+  window.__SW = { hq: (on) => HQ.set(on), hqInfo: () => HQ.info(), tpvOn: () => [tpvOn(), TPVP, tpvWatch()], rpBegin: (d, o) => rpBegin(d, o), rpSeekTo: (t) => rpSeekTo(t), get RP() { return RP; }, viewNow: (k) => { VW.k = null; if (G) { viewSetup(G, k); VW.tr = 1; } }, setTod: (k) => { todForce = k; todKey = ''; applyTod(); }, get VW() { return VW; }, loopRideStart: () => loopRideStart(), get AW() { return AW; }, get humans() { return humans; }, hardTip, avatarUrl, makeName, camera, tapFace, mpTick: (dt) => { if (MP.active && G) { mpFrame(dt, performance.now() / 1000, { yaw: inp.yaw, pitch: inp.pitch }); handleEvents(G); } }, get MP() { return MP; }, playLandscape, toggleFullscreen, inp, AU, sfx, trainSpeed, VMAX, get G() { return G; }, get state() { return state; }, startGame, titleScreen, humans, profile, finishGame: () => finishGame(), get TUT() { return TUT; }, shareImg: async () => (await drawShareImage(lastResult)).toDataURL('image/jpeg', 0.9), shareText: () => shareText(lastResult), punchLine, get lastResult() { return lastResult; } };
 })();
