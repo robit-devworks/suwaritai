@@ -1558,12 +1558,13 @@
         if (p.role === 'suri') ltxt = '🕵 スリ';
         if (p.fake && p.role !== 'faked') ltxt = '🤥 仮病';
       }
+      if (!ltxt && g.boss && g.boss.key === 'reien' && p.expr === 'dazed' && p.state !== 'ko' && d < 14) ltxt = '👻 取りつかれている'; // 幽霊の駅：取りつかれた人に札（メガネなしでも・2026-12-18・アンケート）
       if (ltxt !== H.labelKey) {
         H.labelKey = ltxt;
         if (H.label) { scene.remove(H.label); H.label.material.map.dispose(); H.label.material.dispose(); H.label = null; }
         if (ltxt) {
           const rem = p.dest - SW.nextStation(g);
-          const col = rem <= 0 ? '#ff4d4d' : rem === 1 ? '#ff9f2e' : rem === 2 ? '#e6c229' : '#5aa9ff';
+          const col = ltxt.startsWith('👻') ? '#8e44ad' : rem <= 0 ? '#ff4d4d' : rem === 1 ? '#ff9f2e' : rem === 2 ? '#e6c229' : '#5aa9ff';
           H.label = makeSpriteText(ltxt, { bg: col, fg: '#fff', noTail: true }); H.label.scale.set(0.5, 0.125, 1); scene.add(H.label);
         }
       }
@@ -1891,7 +1892,7 @@
     if (e.code === 'KeyQ') inp.fakeSleep = true;
     if (e.code === 'KeyV' && state === 'play') $('tpvBtn').click(); // V：1人称／3人称
     if (e.code === 'KeyR' && state === 'play') turnBack();
-    if (/^Digit[1-7]$/.test(e.code) && SLOT[+e.code.slice(5) - 1] != null) inp.skill = SLOT[+e.code.slice(5) - 1];
+    if (/^Digit[1-9]$/.test(e.code) && SLOT[+e.code.slice(5) - 1] != null) inp.skill = SLOT[+e.code.slice(5) - 1];
     if (e.code === 'KeyH' && !e.repeat && /[?&]look=hq\b/.test(location.search)) { HQ.set(!HQ.on); addToast(HQ.on ? '🎨 質感の試し：オン（日の光と影・H で切りかえ）' : '🎨 質感の試し：オフ', 'info'); } // 🎨 H キーで質感の試しを切りかえ
     if (G && G.anon && { Digit8: 1, Digit9: 1, Digit0: 1 }[e.code]) inp.gesture = { Digit8: 'board', Digit9: 'watch', Digit0: 'pack' }[e.code]; // 🎭 しぐさ
     // P・Tab でも一時停止（全画面のまま）。Chrome・Edge の全画面では Esc も横取りしているので、Esc でもメニューが開く
@@ -2370,10 +2371,13 @@
   // スキルのセット（付け替えできる・7 つまで）：SLOT[ボタンの番号] = SW.SKILLS の番号
   const SK_MAX = 7, SK_DEF = ['glasses', 'drink', 'brainwash', 'force', 'legs', 'protein', 'confess'];
   let SLOT = [];
-  function loadout() { const l = (profile.loadout || SK_DEF).filter((k) => SW.SKILLS.some((s) => s.key === k)).slice(0, SK_MAX); return l.length ? l : SK_DEF; }
+  function loadout() { const l = (profile.loadout || SK_DEF).filter((k) => SW.SKILLS.some((s) => s.key === k && !s.vs)).slice(0, SK_MAX); return l.length ? l : SK_DEF; }
+  const SK_NORM = () => SW.SKILLS.filter((s) => !s.vs); // ふだんのセットにえらべるスキル（🆚 たいせんだけのスキルはのぞく）
   function buildSkillBar() {
     for (const b of skBtns) b.remove(); skBtns.length = 0;
     SLOT = loadout().map((k) => SW.SKILLS.findIndex((s) => s.key === k));
+    if (G && SW.vsOn(G)) SW.SKILLS.forEach((s, i) => { if (s.vs) SLOT.push(i); }); // 🆚 たいせんのときだけ、📸 スマホで撮る・🕶 気配を消す を 8・9 番目に足す（2026-12-16）
+    hud.skVs = !!(G && SW.vsOn(G)); $('skills').classList.toggle('n9', SLOT.length > 7);
     SLOT.forEach((si, slot) => addSkillBtn(si, slot));
     hud.skills = '';
   }
@@ -2402,7 +2406,7 @@
     skillsEl.appendChild(b); skBtns.push(b);
   }
   buildSkillBar();
-  $('skillHelp').innerHTML = `<div class="small" style="color:var(--sub);margin:2px 0 4px">${isTouch ? 'スキルのボタンは<b>長押しで説明</b>・タップで使う' : 'スキルのボタンに<b>マウスを乗せると説明</b>・クリックか数字キーで使う'}</div>` + SW.SKILLS.map(s => `<div style="font-size:13px;margin:3px 0">${s.icon} <b>${s.name}</b>（${s.cost}徳）… ${s.desc}</div>`).join('');
+  $('skillHelp').innerHTML = `<div class="small" style="color:var(--sub);margin:2px 0 4px">${isTouch ? 'スキルのボタンは<b>長押しで説明</b>・タップで使う' : 'スキルのボタンに<b>マウスを乗せると説明</b>・クリックか数字キーで使う'}</div>` + SK_NORM().map(s => `<div style="font-size:13px;margin:3px 0">${s.icon} <b>${s.name}</b>（${s.cost}徳）… ${s.desc}</div>`).join('');
   function addToast(text, kind) {
     const box = $('toasts');
     const el = document.createElement('div'); el.className = 'toast ' + (kind || ''); el.textContent = text; box.appendChild(el);
@@ -2461,11 +2465,19 @@
     if (sSub !== hud.sub) { hud.sub = sSub; $('stSub').textContent = sSub; }
     $('stProg').firstChild.style.width = (prog * 100).toFixed(1) + '%';
     // ボス駅の様子（あと何人でクリアか）
-    const bst = SW.bossStatus(g), bt = bst ? (bst.ok ? '✅ ' : '⚠ ') + bst.name + '　' + bst.text : '';
+    const bst = SW.bossStatus(g);
+    let bt = bst ? (bst.ok ? '✅ ' : '⚠ ') + bst.name + '　' + bst.text : '';
+    if (SW.vsOn(g)) { // 🆚 区間イベント・指名手配（2026-12-16）
+      if (hud.skVs !== true) buildSkillBar();
+      const ev = SW.vsEvNow(g) && SW.VS_EV[g.vsEv.k], dk = SW.vsDarkNow(g), B = g.vsBounty;
+      const t = [dk ? '🌑 停電で真っ暗！' : ev ? ev.icon + ' ' + ev.name : '', B ? (B.j === MP.me ? '📰 あなたが手配中' : '📰 手配「' + B.tr + '」') : ''].filter(Boolean).join('\n');
+      if (t) bt = bt ? bt + '\n' + t : t;
+      if (dk !== hud.dark) { hud.dark = dk; $('vsDark').classList.toggle('on', dk); }
+    } else { if (hud.skVs === true) buildSkillBar(); if (hud.dark) { hud.dark = false; $('vsDark').classList.remove('on'); } }
     if (bt !== hud.boss) { hud.boss = bt; $('stBoss').textContent = bt; $('stBoss').classList.toggle('hidden', !bt); $('stBoss').classList.toggle('ok', !!(bst && bst.ok)); }
     // バフ
     const bl = [];
-    for (const k in pl.buffs) { const s = SW.SKILLS.find(s => s.key === k); bl.push(k === 'transfer' ? s.icon + ' 案内中' : k === 'disguise' ? '👴 変装中（お年寄りに見えている）' + Math.ceil(pl.buffs[k]) + '秒' : s.icon + ' ' + Math.ceil(pl.buffs[k]) + '秒'); }
+    for (const k in pl.buffs) { const s = SW.SKILLS.find(s => s.key === k); bl.push(k === 'transfer' ? s.icon + ' 案内中' : k === 'disguise' ? '👴 変装中（お年寄りに見えている）' + Math.ceil(pl.buffs[k]) + '秒' : k === 'cam' ? '📸 録画中 ' + Math.ceil(pl.buffs[k]) + '秒' : k === 'shadow' ? '🕶 気配を消している ' + Math.ceil(pl.buffs[k]) + '秒' : s.icon + ' ' + Math.ceil(pl.buffs[k]) + '秒'); }
     if (pl.mode) bl.push((pl.mode === 'brainwash' ? '🌀' : '💪') + ' 照準中 ' + Math.ceil(pl.modeT) + '秒');
     { const bag = (pl.vsBag || []).filter((w) => w.known), own = bag.filter((w) => w.by === g.pi).length, oth = bag.length - own; // 👛 なすりつけ（2026-12-16）
       if (own) bl.push('👛 スった財布（次の駅を出れば +' + SW.VS.STEAL + '・調べられたら −' + SW.VS.CAUGHT + '）');
@@ -3545,7 +3557,7 @@
   // 🆚 環状線＝たいせん（2026-12-16・本人：対戦版をスワリタイの環状線（β 調整中）にそのまま入れた）。押すと「4 人・2 人・フレンド戦」をえらぶ
   function vsPick() {
     ruleMode = 'vs4'; $('ruleT').textContent = '🆚 たいせん（β 調整中）';
-    $('ruleL').innerHTML = ['🕵 乗客にまぎれたライバルと 6 駅で点数を争う。良いことも悪いこと（財布をスる・殴る）もできる。くわしくは下の「？ たいせんのルール」', '👥 4 人：CPU 3 人と。見ている人が多いので、悪いことは見られやすい', '🆚 2 人：CPU 1 人と。証拠がないと通報が当たらない', '👫 フレンド戦：合言葉の部屋で友だちと（2〜4 人・空いた席は CPU）'].map((t) => '<li>' + esc(t) + '</li>').join('');
+    $('ruleL').innerHTML = ['🕵 乗客にまぎれたライバルと 6 駅で点数を争う。良いことも悪いこと（財布をスる・殴る）もできる。くわしくは下の「？ たいせんのルール」', '🆕 区間イベント（💡 停電・📹 防犯カメラ・💸 給料日・🙏 善行キャンペーン）・📰 指名手配・新スキル 📸 スマホで撮る・🕶 気配を消す', '👥 4 人：CPU 3 人と。見ている人が多いので、悪いことは見られやすい', '🆚 2 人：CPU 1 人と。証拠がないと通報が当たらない', '👫 フレンド戦：合言葉の部屋で友だちと（2〜4 人・空いた席は CPU）'].map((t) => '<li>' + esc(t) + '</li>').join('');
     $('ruleGo').textContent = '👥 4 人で出発'; $('ruleGo2').classList.remove('hidden'); $('ruleGo3').classList.remove('hidden'); $('ruleGo4').classList.toggle('hidden', !onlineAvailable()); $('ruleGo5').classList.remove('hidden'); $('ruleBox').classList.remove('hidden');
   }
   const vsGo = (n) => { $('ruleBox').classList.add('hidden'); VS_N = n; track('たいせん：' + n + ' 人で出発'); loopRideStart(); }; // 🔄 環状線（CPU が乗ってくる）がいちばん上・たちっぱ線は一人モード（2026-11-15・本人）
@@ -3566,6 +3578,10 @@
       '🔎 駅に着くと、財布をスられた乗客が犯人の見た目を 1 つ言う（ときどき覚えちがい）。👀 キョロキョロしている人はあやしい…かも',
       '👊 ライバルを殴れる。体力 ' + SW.VS.KO_AT + ' 以下でもう一発で KO：相手の点の 20% をうばう。KO されても 5 秒で起き上がる。☂ 落とし物の傘は剣のように振れる',
       '👴 変装中の悪いことは「お年寄りがやった」になる。変装しているお年寄りを通報すれば当たり',
+      '🚃 2〜5 駅目へ向かう区間には、毎回ちがう順番でイベントがある：💡 停電（' + SW.VS.DARK_T + ' 秒だれにも見られない）・📹 防犯カメラ（悪いことが写ると次の駅でばれる）・💸 給料日（スった財布 2 倍）・🙏 善行キャンペーン（良いこと 2 倍）',
+      '📰 出発のとき 2 位に ' + SW.VS.BOUNTY_GAP + ' 点以上の差をつけたトップは指名手配。見た目の特徴が 1 つ知らされ、通報を当てるか KO すると賞金 +' + SW.VS.BOUNTY,
+      '📸 スマホで撮る（たいせんだけのスキル・' + SW.SKILLS.find((s) => s.key === 'cam').cost + ' 徳）：12 秒、まわりの悪いことを撮る。変装・気配を消していても写り、正体が分かる。写真で当てると +' + SW.VS.PHOTO,
+      '🕶 気配を消す（たいせんだけのスキル・' + SW.SKILLS.find((s) => s.key === 'shadow').cost + ' 徳）：8 秒、だれにも見られない。📸 と 📹 には写る',
       '🏢 5 駅目は最終のボス駅',
       '🏆 ランキングは調整中のためお休み',
     ]],
@@ -3716,6 +3732,11 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-18', t: '⚔ たいせんに区間イベントと指名手配！', items: [
+      '🚃 駅のあいだに停電・防犯カメラ・給料日・善行キャンペーン。いつ悪いことをするか読み合おう',
+      '📰 ひとり勝ちしているライバルは指名手配。当てると賞金 +50',
+      '📸 スマホで撮る・🕶 気配を消す の新スキル。試合のあとはネタばらしも',
+    ] },
     { d: '2026-12-15', t: '🚉 アンケートで名前ガチャチケット 10 枚！', items: [
       '🚉 楽しい・微妙なボス駅、スキル、モードと、追加してほしいボス駅・スキル・スキンを教えてください（5 回以上遊んだ人の結果の画面に出ます）',
       '🎫 答えると、名前ガチャチケットを 10 枚プレゼント',
@@ -3945,7 +3966,7 @@
   // スキルのセット：押すとつけはずし（7 つまで・1 つは残す）
   function renderLoadout() {
     const cur = loadout();
-    $('loadList').innerHTML = SW.SKILLS.map((sk) => { const n = cur.indexOf(sk.key); return `<button data-lk="${sk.key}" class="${n >= 0 ? 'on' : ''}" title="${esc(sk.desc)}">${n >= 0 ? '<b>' + (n + 1) + '</b>' : ''}${sk.icon} ${sk.name}</button>`; }).join('');    $('loadOrder').innerHTML = cur.map((k, i) => { const sk = SW.SKILLS.find((x) => x.key === k); return `<span class="lo"><button data-mv="-1" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="左へ">◀</button><b>${i + 1}</b>${sk.icon}<button data-mv="1" data-i="${i}" ${i === cur.length - 1 ? 'disabled' : ''} title="右へ">▶</button></span>`; }).join('');
+    $('loadList').innerHTML = SK_NORM().map((sk) => { const n = cur.indexOf(sk.key); return `<button data-lk="${sk.key}" class="${n >= 0 ? 'on' : ''}" title="${esc(sk.desc)}">${n >= 0 ? '<b>' + (n + 1) + '</b>' : ''}${sk.icon} ${sk.name}</button>`; }).join('');    $('loadOrder').innerHTML = cur.map((k, i) => { const sk = SW.SKILLS.find((x) => x.key === k); return `<span class="lo"><button data-mv="-1" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="左へ">◀</button><b>${i + 1}</b>${sk.icon}<button data-mv="1" data-i="${i}" ${i === cur.length - 1 ? 'disabled' : ''} title="右へ">▶</button></span>`; }).join('');
   }
   // スキルの並び順を入れかえる（スキルのバー・1〜7 キーの順）
   $('loadOrder').addEventListener('click', (e) => {
@@ -4449,7 +4470,7 @@
   const BS_MODES = [['normal', '🚃 たちっぱ線'], ['story', '📖 ストーリー'], ['mikiwame', '👀 見極め線'], ['daily', '📅 今日のダイヤ'], ['online', '🌐 オンライン（対戦・レート戦）'], ['endless', '♾ 終点なし']];
   const bsCats = () => [
     { c: 'b', h: '🚉 ボス駅', items: Object.keys(SW.BOSS).filter((k) => !SW.BOSS[k].off && !SW.BOSS[k].event).map((k) => [k, SW.BOSS[k].name]), seen: profile.bossSeen || {}, w: 'w', wl: '🆕 追加してほしいボス駅（駅の名前と、どんなことが起きるか）' },
-    { c: 's', h: '✨ スキル', items: SW.SKILLS.map((s) => [s.key, s.name]), w: 'ws', wl: '🆕 ほしいスキル' },
+    { c: 's', h: '✨ スキル', items: SK_NORM().map((s) => [s.key, s.name]), w: 'ws', wl: '🆕 ほしいスキル' },
     { c: 'o', h: '🎮 モード', items: BS_MODES, w: 'wo', wl: '🆕 ほしいモード・遊び方' },
     { c: 'k', h: '👕 スキン（自分の見た目）', items: [], w: 'wk', wl: '🆕 ほしいスキン・着せかえ（例：スーツ・制服・着ぐるみ…）' },
   ];
@@ -6365,7 +6386,7 @@
         MP.resSent = true; mpSendSnap();
         const res = SW.standings(g).map((r) => Object.assign(r, { uid: r.uid || (r.cpu ? 'cpu' : MP.players[r.i].uid) }));
         if (MP.loopNet) net().then((N) => N.remove(LOOPQ + '/' + MP.code)).catch(() => { });
-        net().then((N) => N.update(roomP(MP.code) + '/state', Object.assign({ s: 'done', res }, g.coop ? { coop: 1, team: SW.teamScore(g), rv: g.coopRev, pen: g.coopPen } : {})));
+        net().then((N) => N.update(roomP(MP.code) + '/state', Object.assign({ s: 'done', res }, SW.vsOn(g) ? { vsLog: SW.vsLog(g) } : {}, g.coop ? { coop: 1, team: SW.teamScore(g), rv: g.coopRev, pen: g.coopPen } : {})));
       }
     } else {
       g.t += dt; g.phaseT += dt;
@@ -6463,6 +6484,15 @@
       $('mpResNote').textContent = myRank === 1 ? '🎉 生き残って勝利！' + (alive === 1 ? '（最後の 1 人）' : '') : meR.alive ? '終点までは生き残った！ でも徳で負けた… ' + myRank + ' 位' : '💀 脱落… ' + myRank + ' 位';
       if (myRank === 1) { profile.cpuWin = profile.cpuWin || {}; profile.cpuWin[MP.cpuLv] = (profile.cpuWin[MP.cpuLv] || 0) + 1; saveProfile(); }
       track('CPU 戦：' + CPU_LVJ[MP.cpuLv] + '：' + myRank + '位');
+    }
+    { // 🕵 ネタばらし（たいせん）：だれが何をしていたか
+      const box = $('vsRecap'), log = v.vsLog || (G && SW.vsOn(G) ? SW.vsLog(G) : null);
+      if (log && log.length && G) {
+        const L = SW.vsRecap(log, MP.me, G.players.map((P) => P.name)), nMe = L.filter((x) => x.me && !x.mine).length, nHid = log.filter((c) => c.by !== MP.me && !c.nw && !c.caught).length;
+        box.querySelector('summary').textContent = '🕵 ネタばらし：この試合の悪いこと ' + L.length + ' 件' + (nHid ? '（だれにも見られなかった ' + nHid + ' 件）' : '') + (nMe ? '・あなたがねらわれた ' + nMe + ' 件' : '');
+        box.querySelector('.vsRc').innerHTML = L.map((x) => '<div class="' + (x.mine ? 'mine' : x.me ? 'me' : '') + '"><small>' + esc(x.when) + '</small>' + esc(x.t) + '</div>').join('');
+        box.open = false; box.classList.remove('hidden');
+      } else box.classList.add('hidden');
     }
     const rec = mpRecKeep(res, v);
     { // 📣 シェア（2026-11-16）：環状線・CPU 戦・オンラインの結果にも、ツッコミの一言と「𝕏 でシェア」

@@ -152,6 +152,9 @@
     { key: 'shout', name: 'ひとこと注意', icon: '🗣', cost: 10, desc: '離れたところから、注意できる悪者を 1 人注意する（狙った人、いなければいちばん近い人）。こわい人は逆ギレして向かってくる' },
     { key: 'transfer', name: '乗換案内', icon: '📱', cost: 12, desc: '車両ぜんぶから、次の駅で空く席を 1 つ光らせて矢印で案内（その席が空くまで）。いなければ使えない' },
     { key: 'disguise', name: '変装', icon: '👴', cost: 30, dur: 20, desc: 'お年寄りに変装（20秒）。優しそうな人（サラリーマン・OL・学生など）の前に立つと席を譲ってくれる…かも（バレるとカルマ+15）。怖い人・寝ている人は譲ってくれない。オンラインではほかのプレイヤーにもお年寄りに見える' },
+    // 🆚 たいせんだけのスキル（2026-12-16・vs: 1。ふだんのセットには出さず、たいせんのときだけ 8・9 番目のボタンに出る）
+    { key: 'cam', name: 'スマホで撮る', icon: '📸', cost: 20, dur: 12, vs: 1, desc: '（たいせんだけ）12 秒、まわり 10m の悪いことを撮る。向いていなくても・変装していても・気配を消していても写る。撮った相手の頭に 👀 が出て、正体も分かる。撮った悪いことで通報が当たると +30' },
+    { key: 'shadow', name: '気配を消す', icon: '🕶', cost: 45, dur: 8, vs: 1, desc: '（たいせんだけ）8 秒、ライバルにも乗客にも見られない。📸 スマホと 📹 防犯カメラには写る。かばんの財布は消えない' },
   ];
 
   // ステータス（やりこむとレベルが上がって割り振れる）。どれも 0〜10、1 ポイントの効き目は小さめ
@@ -779,7 +782,7 @@
     if (g.t - pl.lastDeedT < C.COMBO_WINDOW) pl.combo++; else pl.combo = 1;
     pl.lastDeedT = g.t;
     const mult = Math.min(2.5, 1 + 0.25 * (pl.combo - 1));
-    const pts = Math.round(base * mult);
+    const pts = Math.round(base * mult * (vsEvNow(g, 'good') ? 2 : 1)); // 🙏 たいせんの「善行キャンペーン」の区間は 2 倍
     pl.toku += pts; pl.earned += pts;
     pl.karma = Math.max(0, pl.karma - 5);
     pl.good = Math.min(GOOD_MAX, (pl.good || 0) + GOOD_DEED); // 😇 良い人度（GOOD の項）
@@ -945,7 +948,8 @@
   //   通報：駅に止まっているあいだに 1 回。スった人を当てたら大きく得をして、スった人は大きく損（連行）。外れたら少し損
   //   良いこと（席を譲る・落とし物を届ける など）は今のスワリタイのまま
   const VS = { STEAL: 40, CAUGHT: 120, REP_OK: 60, REP_NG: 30, WIT_D: 8, WIT_ANG: 1.05, SEE_T: 10, OPEN_T: 150,
-    NPC_D: 3, NPC_P: 0.15, NPC_MAX: 0.6, PLANT_D: 1.3, HINT_P: 0.6, CLUE_OK: 0.8, HIT: 8, KO_AT: 20, KO_RATE: 0.2, KO_MAX: 80, DOWN_T: 5, UP_STAM: 60, INV_T: 3, STAM_FLOOR: 40 };
+    NPC_D: 3, NPC_P: 0.15, NPC_MAX: 0.6, PLANT_D: 1.3, HINT_P: 0.6, CLUE_OK: 0.8, HIT: 8, KO_AT: 20, KO_RATE: 0.2, KO_MAX: 80, DOWN_T: 5, UP_STAM: 60, INV_T: 3, STAM_FLOOR: 40,
+    PHOTO: 30, CAM_D: 10, BOUNTY: 50, BOUNTY_GAP: 60, DARK_T: 7, CCTV_P: 0.5 };
   // 🆚 ライバルを殴る（2026-12-15・本人：体力があってライバルを倒せても楽しい・倒れても脱落せずその場で 5 秒後に復帰）
   //   1 発 −8（傘は 3 倍）。体力 20 以下でもう一発で KO：相手の点の 20%（最大 80）をうばう。相手は 5 秒倒れて、その場で起き上がる（体力 60・3 秒は殴られない）
   //   殴るのは悪いこと：見た人と殴られた本人は、駅で通報できる
@@ -961,12 +965,14 @@
       const take = Math.min(VS.KO_MAX, Math.floor(tp.earned * VS.KO_RATE));
       tp.earned -= take; A.pko++;
       if (take > 0) scorePts(g, take, '👊 ' + T.name + ' を KO（点をうばった）');
+      vsBountyGet(g, j, 'KO');
       toast(g, '👊 ' + T.name + ' を KO！ ' + (take > 0 ? take + ' 点うばった' : 'でも相手は点を持っていなかった…'), 'warn');
       emit(g, { type: 'sfx', name: 'ko' }); emit(g, { type: 'koFx', pi: j, big: 0, fin: 0 });
       if (tp.seat >= 0) { freeSeat(g, g.seats[tp.seat], -1); tp.seat = -1; }
       if (tp.carrying) { const it = tp.carrying; tp.carrying = null; [it.x, it.z] = aisleClamp(tp.x, tp.z); it.taken = false; it.t0 = g.t; g.items.push(it); } // 持っていた物は落とす（傘もうばえる）
       tp.mode = null; tp.stagger = 0; tp.stamina = 1;
       T.down = true; T.vsKO = true; T.respawnAt = g.t + VS.DOWN_T;
+      if (!dis) tp.vsGrudge = { j: me, t: g.t }; // 😤 KO した人をうらむ
       T.events.push({ type: 'points', amount: -take, text: '💫 KO された', combo: 1, score: true });
       T.events.push({ type: 'toast', text: '💫 ' + who + ' に KO された！（−' + take + '）' + VS.DOWN_T + ' 秒後にその場で起き上がる' + (dis ? '' : '。駅で通報できる'), kind: 'bad' });
       T.events.push({ type: 'shake', amount: 1.2 });
@@ -984,7 +990,7 @@
   // 🆚 2 人対戦（2026-12-15・本人）：見ている人が相手しかいないので、通報は「証拠」があるときだけ当たる
   //   証拠＝自分で見た・自分が殴られた・近くの乗客が見ていて駅で教えてくれた（VS.NPC_P × 近くの乗客の数・最大 VS.NPC_MAX）
   function vsDuo(g) { return vsOn(g) && g.players.length <= 2; }
-  const vsKnows = (g, me, c) => c.dis ? (c.w.includes(me) || c.vic === me) && vsDisNow(g, c.by) : c.kind === 'スリ' || c.kind === 'なすりつけ' ? (c.w.includes(me) || c.told) : (!vsDuo(g) || c.w.includes(me) || c.vic === me || c.told); // 👛 スリは見た人だけ（見ていない人は、かばんの財布でしか当てられない・2026-12-16）
+  const vsKnows = (g, me, c) => c.pub || (c.phs && c.phs.includes(me)) ? true : c.dis ? (c.w.includes(me) || c.vic === me) && vsDisNow(g, c.by) : c.kind === 'スリ' || c.kind === 'なすりつけ' ? (c.w.includes(me) || c.told) : (!vsDuo(g) || c.w.includes(me) || c.vic === me || c.told); // 👛 スリは見た人だけ（見ていない人は、かばんの財布でしか当てられない・2026-12-16）
   // 👴 変装中の悪いことは、見た人（殴られた人）が、まだ変装しているうちに「そのお年寄り」を通報すれば当たる（2026-12-15・本人：変装が安全すぎたので）
   const vsDisNow = (g, j) => { const Q = g.players[j]; return !!(Q && Q.pl.buffs && Q.pl.buffs.disguise > 0); };
   // 👴 変装（2026-12-15・本人）：変装中の悪いことは、見られても「お年寄りがやった」になる。変装がとけたら、もう通報されない
@@ -993,10 +999,10 @@
   function angTo(a, bx, bz) { let d = Math.atan2(-(bx - a.x), -(bz - a.z)) - a.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); }
   // j から見て、(x, z) の出来事が見えるか（近くて、そちらを向いている。ホームにいる人・倒れている人は見えない）
   function vsSees(g, j, x, z) {
-    const Q = g.players[j]; if (!Q || Q.out || Q.down || Q.away || Q.pl.plat) return false;
+    const Q = g.players[j]; if (!Q || Q.out || Q.down || Q.away || Q.pl.plat || vsDarkNow(g)) return false; // 💡 停電中はだれにも見えない
     return dist2(Q.pl.x, Q.pl.z, x, z) < VS.WIT_D && angTo(Q.pl, x, z) < VS.WIT_ANG;
   }
-  function vsWatched(g, i) { const b = g.players[i].pl; return g.players.some((Q, j) => j !== i && vsSees(g, j, b.x, b.z)); }
+  function vsWatched(g, i) { const b = g.players[i].pl; if (b.buffs && b.buffs.shadow > 0) return false; return g.players.some((Q, j) => j !== i && vsSees(g, j, b.x, b.z)); }
   function vsPocketPrompt(g, ap, apd) {
     if (!vsOn(g) || g.phase !== 'travel' || g.pi < 0) return null;
     const pl = g.player; if (pl.seat >= 0 || pl.plat || !ap || apd > 1.3) return null;
@@ -1009,11 +1015,11 @@
     const p = person(g, id), me = g.pi, pl = g.player; if (!p || p.vsRobbed) return;
     p.vsRobbed = { by: me, t: g.t };
     pl.vsPick = 0.6; pl.vsWant = 0; // 手をのばす見た目（game.js）
-    (pl.vsBag = pl.vsBag || []).push({ p: id, by: me, t: g.t, known: true }); // 👛 点はすぐには入らない：次の駅を出発するまで持っていれば +STEAL（2026-12-16・本人：なすりつけ）
+    (pl.vsBag = pl.vsBag || []).push({ p: id, by: me, t: g.t, t0: g.t, known: true, v: VS.STEAL * (vsEvNow(g, 'pay') ? 2 : 1) }); // 💸 給料日の区間は 2 倍 // 👛 点はすぐには入らない：次の駅を出発するまで持っていれば +STEAL（2026-12-16・本人：なすりつけ）
     g.stats.vsSteal = (g.stats.vsSteal || 0) + 1;
     emit(g, { type: 'sfx', name: 'coin' });
     const w = vsCrime(g, 'スリ');
-    toast(g, (w.length ? '🫳 スった！ …だれかに見られたかも。' : '🫳 スった！ だれにも見られていない…はず。') + '次の駅を出発するまで持っていれば +' + VS.STEAL + '（かばんを調べられたら −' + VS.CAUGHT + '）。だれかのかばんにこっそり入れることもできる', w.length ? 'warn' : 'good');
+    toast(g, (w.length ? '🫳 スった！ …だれかに見られたかも。' : '🫳 スった！ だれにも見られていない…はず。') + '次の駅を出発するまで持っていれば +' + pl.vsBag[pl.vsBag.length - 1].v + (vsEvNow(g, 'pay') ? '（💸 給料日で 2 倍）' : '') + '（かばんを調べられたら −' + VS.CAUGHT + '）。だれかのかばんにこっそり入れることもできる', w.length ? 'warn' : 'good');
   }
   // 👛 なすりつけ（2026-12-16・本人）：かばんの財布を、近くの人（ライバルでも乗客でも）のかばんにこっそり入れる
   //   ライバルに入れると、その人が通報されたとき当たる（相手は 6 割くらいで気づく）。乗客に入れると、財布は消えるだけ（点は入らない）。
@@ -1032,11 +1038,12 @@
     const w = bag.find((x) => x.by === me) || bag[0]; pl.vsBag.splice(pl.vsBag.indexOf(w), 1);
     const j = tid >= PID ? tid - PID : -1, T = j >= 0 ? g.players[j] : null;
     pl.vsPick = 0.6; g.stats.vsPlant = (g.stats.vsPlant || 0) + 1;
+    vsMark(g, w, 'plant');
     emit(g, { type: 'sfx', name: 'pick' });
     vsCrime(g, 'なすりつけ', j >= 0 ? j : null);
     if (T) {
       const known = g.r() < VS.HINT_P;
-      (T.pl.vsBag = T.pl.vsBag || []).push({ p: w.p, by: w.by, t: g.t, known, pb: me });
+      (T.pl.vsBag = T.pl.vsBag || []).push({ p: w.p, by: w.by, t: g.t, t0: w.t0, known, pb: me, v: w.v });
       if (known) vsSay(g, j, 'heavy');
       if (known) T.events.push({ type: 'toast', text: '🎒 …あれ？ かばんが少し重い。だれかに財布を入れられた！？　このままだと、かばんを調べられたら −' + VS.CAUGHT + '。だれかにこっそり入れ返せる', kind: 'bad' });
     }
@@ -1044,9 +1051,14 @@
   }
   // 悪いことの記録：近くで向いていたライバルは「見た」（頭の上に 👀・駅で通報できる）。見た人の番号を返す
   function vsCrime(g, kind, vic) {
-    const me = g.pi, pl = g.player, w = [], dis = vsDis(g);
+    const me = g.pi, pl = g.player, w = [], dis = vsDis(g), sh = !!(pl.buffs && pl.buffs.shadow > 0), ph = [];
+    g.players.forEach((Q, j) => { // 📸 スマホで撮っている人には写る（向き・変装・気配・停電に関係なく。正体も分かる）
+      if (j === me || Q.out || Q.down || Q.pl.plat || !(Q.pl.buffs && Q.pl.buffs.cam > 0) || dist2(Q.pl.x, Q.pl.z, pl.x, pl.z) >= VS.CAM_D) return;
+      ph.push(j); Q.pl.vsSeen = Q.pl.vsSeen || {}; Q.pl.vsSeen[me] = g.t + VS.SEE_T * 2; Q.pl.vsKnow = Q.pl.vsKnow || {}; Q.pl.vsKnow[me] = g.t;
+      Q.events.push({ type: 'toast', text: '📸 撮った！ ' + g.players[me].name + ' が' + vsWhat(kind) + 'ところ' + (dis ? '（お年寄りに変装していた！）' : '') + '。頭の上の 👀 の人を、停車中に通報すれば当たる（+' + VS.PHOTO + '）', kind: 'warn' });
+    });
     g.players.forEach((Q, j) => {
-      if (j === me || j === vic || !vsSees(g, j, pl.x, pl.z)) return;
+      if (sh || j === me || j === vic || ph.includes(j) || !vsSees(g, j, pl.x, pl.z)) return; // 🕶 気配を消しているあいだは、だれにも見られない
       w.push(j); if (g.r() < 0.5) vsSay(g, j, 'saw');
       if (dis) { Q.pl.vsSeen = Q.pl.vsSeen || {}; Q.pl.vsSeen[me] = g.t + VS.SEE_T; Q.events.push({ type: 'toast', text: '👀 今、お年寄りが' + vsWhat(kind) + 'のを見た！ …だれかの変装？ 変装がとける前に、停車中にそのお年寄りを通報すれば当たる', kind: 'warn' }); return; } // 👴 変装中：だれがやったか分からない（頭の上の 👀 で、どのお年寄りかは分かる）
       Q.pl.vsSeen = Q.pl.vsSeen || {}; Q.pl.vsSeen[me] = g.t + VS.SEE_T;
@@ -1054,11 +1066,12 @@
       Q.events.push({ type: 'toast', text: '👀 今、だれかが' + vsWhat(kind) + 'のを見た！（頭の上の 👀 の人。駅で通報できる）', kind: 'warn' });
     });
     let npc = -1;
-    if (vsDuo(g) && !dis) { // 2 人対戦：近くの乗客が見ていたかも（駅に着いたら教えてくれる）
+    if (vsDuo(g) && !dis && !sh && !vsDarkNow(g)) { // 2 人対戦：近くの乗客が見ていたかも（駅に着いたら教えてくれる）
       const near = g.people.filter((q) => (q.state === 'stand' || q.state === 'seated') && !q.sleep && dist2(q.x, q.z, pl.x, pl.z) < VS.NPC_D);
       if (near.length && g.r() < Math.min(VS.NPC_MAX, VS.NPC_P * near.length)) npc = near[Math.floor(g.r() * near.length)].id;
     }
-    (g.vsCrimes = g.vsCrimes || []).push({ by: me, t: g.t, st: g.station, x: pl.x, z: pl.z, kind, w, caught: false, vic: vic == null ? -1 : vic, npc, told: false, dis });
+    const cam = vsEvNow(g, 'cctv') && g.r() < VS.CCTV_P; // 📹 防犯カメラの区間：半分くらい写る（次の駅でみんなに知らされる）
+    (g.vsCrimes = g.vsCrimes || []).push({ by: me, t: g.t, st: g.station, x: pl.x, z: pl.z, kind, w, caught: false, vic: vic == null ? -1 : vic, npc, told: false, dis, ph: g.phase, phs: ph, cam }); // ph は停車中か走行中・phs は 📸 で撮った人
     return w;
   }
   const vsOpen = (g, j, me) => (g.vsCrimes || []).filter((c) => c.by === j && !c.caught && g.t - c.t < VS.OPEN_T && (me == null || vsKnows(g, me, c)));
@@ -1086,13 +1099,17 @@
     for (const c of open) c.caught = true;
     const framed = bag.length > 0 && !open.length && bag.every((w) => w.by !== j); // なすりつけられた財布だけで捕まった
     vsSay(g, me, 'repOk'); g.vsSayT = -99; vsSay(g, j, framed ? 'framed' : 'caught');
+    for (const w of bag) if (w.by !== j) vsMark(g, w, 'frameOk', j); // なすりつけた財布で、ほかの人が捕まった
     if (bag.length) { for (const c of g.vsCrimes || []) if (c.by === j && c.kind === 'スリ' && !c.caught && bag.some((w) => w.by === j)) c.caught = true; T.pl.vsBag = []; }
     const unmask = vsDisNow(g, j) && (open.some((c) => c.dis) || bag.length > 0);
     if (unmask) { delete T.pl.buffs.disguise; g.players.forEach((Q) => Q.events.push({ type: 'toast', text: '👴➡😱 あのお年寄りは変装だった！ 正体は ' + T.name, kind: 'warn' })); } // 変装をはがす
     g.stats.vsRepOk = (g.stats.vsRepOk || 0) + 1;
     scorePts(g, VS.REP_OK, '🚨 通報が当たった');
+    if (open.some((c) => c.phs && c.phs.includes(me))) scorePts(g, VS.PHOTO, '📸 写真が決め手'); // スマホで撮った悪いことで当てた
+    vsBountyGet(g, j, '通報');
     const tp = T.pl, lost = Math.min(tp.earned, VS.CAUGHT); tp.earned -= lost;
     T.stats.vsCaught = (T.stats.vsCaught || 0) + 1;
+    tp.vsGrudge = { j: me, t: g.t }; // 😤 通報した人をうらむ（CPU は仕返しをねらう）
     for (const Q of g.players) if (Q.pl.vsKnow) delete Q.pl.vsKnow[j];
     T.events.push({ type: 'points', amount: -lost, text: '🚓 通報されて連行', combo: 1, score: true });
     T.events.push({ type: 'toast', text: framed ? '😱 ' + g.players[me].name + ' に通報された！ かばんから知らない財布が…！ だれかになすりつけられていた（連行 −' + lost + '）' : '🚓 ' + g.players[me].name + ' に通報された！ ' + (bag.length ? 'かばんから財布が出てきて' : '悪いことがばれて') + '連行（−' + lost + '）', kind: 'bad' });
@@ -1101,6 +1118,13 @@
   }
   // 駅に着いた：スられた乗客が気づく（どの辺りでスられたかの手がかり）
   function vsArrive(g) {
+    for (const c of g.vsCrimes || []) { // 📹 防犯カメラの映像：写っていた悪いことを、みんなに知らせる（変装していても正体が分かる）
+      if (!c.cam || c.camTold || c.caught) continue;
+      c.camTold = true; c.pub = true; const P = g.players[c.by];
+      g.players.forEach((Q, k) => { if (k === c.by) return; Q.pl.vsSeen = Q.pl.vsSeen || {}; Q.pl.vsSeen[c.by] = g.t + VS.SEE_T * 2; Q.pl.vsKnow = Q.pl.vsKnow || {}; Q.pl.vsKnow[c.by] = g.t; });
+      P.events.push({ type: 'toast', text: '📹 しまった…防犯カメラに' + vsWhat(c.kind) + 'ところが写っていた！ みんなに通報されるかも', kind: 'bad' });
+      g.players.forEach((Q, k) => { if (k !== c.by) Q.events.push({ type: 'toast', text: '📹 防犯カメラの映像：' + P.name + ' が' + vsWhat(c.kind) + 'ところが写っていた！' + (c.dis ? '（お年寄りに変装していた）' : '') + '　頭の上の 👀 の人を通報すれば当たる', kind: 'warn' }); });
+    }
     if (vsDuo(g)) for (const c of g.vsCrimes || []) { // 2 人対戦：見ていた乗客が教えてくれる
       if (c.npc < 0 || c.told || c.caught) continue;
       c.told = true; const q = person(g, c.npc); if (q && q.state !== 'gone') bubble(g, q, '👉 さっき、あの人が…！', 3);
@@ -1148,9 +1172,13 @@
     withEach(g, (pl) => {
       const mine = (pl.vsBag || []).filter((w) => w.by === g.pi); if (!mine.length) return;
       pl.vsBag = pl.vsBag.filter((w) => w.by !== g.pi);
-      scorePts(g, VS.STEAL * mine.length, '👛 財布を持ったまま逃げきった');
-      toast(g, '👛 逃げきった！ +' + VS.STEAL * mine.length, 'good');
+      for (const w of mine) vsMark(g, w, 'esc');
+      const v = mine.reduce((n, w) => n + (w.v || VS.STEAL), 0);
+      scorePts(g, v, '👛 財布を持ったまま逃げきった');
+      toast(g, '👛 逃げきった！ +' + v, 'good');
     });
+    vsEvStart(g);
+    vsBountySet(g);
     { // 出発のとき：トップの人にひとこと・降りそうな人の話
       const sc = g.players.map((Q, k) => [k, Q.pl.earned]).sort((a, b) => b[1] - a[1]), cs = g.players.map((Q, k) => k).filter((k) => g.players[k].cpu && k !== sc[0][0]);
       if (cs.length && sc[0][1] >= 80 && g.r() < 0.4) vsSay(g, cs[Math.floor(g.r() * cs.length)], 'lead', { n: g.players[sc[0][0]].name });
@@ -1162,14 +1190,105 @@
   function vsEnd(g) {
     withEach(g, (pl) => {
       const n = (pl.vsBag || []).length; if (!n) return;
-      const lost = Math.min(pl.earned, VS.STEAL * n), fr = pl.vsBag.some((w) => w.by !== g.pi); pl.earned -= lost; pl.vsBag = [];
+      const lost = Math.min(pl.earned, pl.vsBag.reduce((m, w) => m + (w.v || VS.STEAL), 0)), fr = pl.vsBag.some((w) => w.by !== g.pi); pl.earned -= lost;
+      for (const w of pl.vsBag) vsMark(g, w, 'conf', g.pi); pl.vsBag = [];
       emit(g, { type: 'points', amount: -lost, text: '🧳 持ち物検査で没収', combo: 1, score: true });
       vsSay(g, g.pi, 'end'); g.vsSayT = -99;
       toast(g, '🧳 終点の持ち物検査：かばんから財布が ' + n + ' つ出てきた（−' + lost + '）' + (fr ? '　だれかになすりつけられていた…' : ''), 'bad');
     });
   }
+  // 🚃 区間イベント（2026-12-16）：2〜5 駅目へ向かう 4 つの区間に、4 つのイベントを 1 つずつ（順番は試合ごとにくじ）。
+  //   毎回ちがう区間になって、「いまは悪いことをする時？ 良いことをする時？」を読む。出発のときにみんなに知らせる
+  const VS_EV = {
+    dark: { icon: '💡', name: 'トンネルで停電', desc: 'とちゅうで ' + VS.DARK_T + ' 秒、車内が真っ暗になる。暗いあいだの悪いことは、だれにも見られない（📸 スマホには写る）' },
+    cctv: { icon: '📹', name: '防犯カメラ作動中', desc: 'この区間の悪いことは、半分くらいカメラに写る。次の駅で、写っていた人がみんなに知らされる' },
+    pay: { icon: '💸', name: '給料日', desc: '乗客の財布が分厚い。この区間にスった財布は 2 倍（逃げきると +' + VS.STEAL * 2 + '）' },
+    good: { icon: '🙏', name: '善行キャンペーン', desc: 'この区間の良いこと（席を譲る・落とし物を届ける など）の点が 2 倍' },
+  };
+  const VS_EV_FROM = 1; // 1 駅目を出たあとから 4 区間
+  const vsEvNow = (g, k) => !!(vsOn(g) && g.vsEv && g.phase === 'travel' && g.vsEv.st === g.station && (!k || g.vsEv.k === k));
+  const vsDarkNow = (g) => vsEvNow(g, 'dark') && g.phaseT >= g.vsEv.at && g.phaseT < g.vsEv.at + VS.DARK_T;
+  function vsEvStart(g) {
+    if (!g.vsEvPlan) { const ks = Object.keys(VS_EV); for (let i = ks.length - 1; i > 0; i--) { const j = Math.floor(g.r() * (i + 1)); [ks[i], ks[j]] = [ks[j], ks[i]]; } g.vsEvPlan = ks; }
+    const k = g.vsEvPlan[g.station - VS_EV_FROM];
+    g.vsEv = k ? { k, st: g.station, at: k === 'dark' ? C.T_TRAVEL * (0.3 + g.r() * 0.3) : 0, on: false } : null;
+    if (!k) return;
+    const E = VS_EV[k];
+    g.worldEvents.push({ type: 'toast', text: '🚃 この区間は ' + E.icon + ' ' + E.name + '！ ' + E.desc, kind: 'warn' });
+    emit(g, { type: 'sfx', name: 'chime' });
+  }
+  function vsEvTick(g) { // 停電のはじまりと終わりを知らせる（世界のほうで 1 回）
+    if (!vsEvNow(g, 'dark')) return;
+    const on = vsDarkNow(g); if (on === g.vsEv.on) return; g.vsEv.on = on;
+    g.worldEvents.push(on ? { type: 'toast', text: '💡 停電！ 真っ暗で、だれにも見られない（' + VS.DARK_T + ' 秒）', kind: 'warn' } : { type: 'toast', text: '💡 明かりがついた', kind: 'info' });
+    emit(g, { type: 'sfx', name: on ? 'brake' : 'chime' });
+  }
+  // 📰 指名手配（2026-12-16）：出発のとき、2 位に BOUNTY_GAP 点以上の差をつけたトップは「指名手配」。見た目の特徴が 1 つ知らされ、
+  //   通報が当たるか KO すると賞金 +BOUNTY（ひとり勝ちを止める・逆転のねらい）。次の出発で決めなおす。終点の前はなし
+  function vsBountySet(g) {
+    g.vsBounty = null;
+    if (g.station + 1 >= lastStation(g) || g.players.length < 2) return;
+    const sc = g.players.map((Q, k) => [k, Q.pl.earned]).filter(([k]) => !g.players[k].out).sort((a, b) => b[1] - a[1]);
+    if (sc.length < 2 || sc[0][1] - sc[1][1] < VS.BOUNTY_GAP) return;
+    const j = sc[0][0], T = vsTraits(vsLook(g, j)), tr = T[1 + Math.floor(g.r() * (T.length - 1))]; // 男女だけは分かりやすすぎるので、服・髪・持ち物から
+    g.vsBounty = { j, tr, st: g.station };
+    (g.vsClues = g.vsClues || []).push({ st: g.station + 1, by: j, tr, bty: 1 }); // CPU も手がかりとして使う
+    const P = g.players[j];
+    P.events.push({ type: 'toast', text: '📰 あなたは指名手配された！（トップ・特徴「' + tr + '」）　通報が当たるか KO されると、相手に賞金 +' + VS.BOUNTY, kind: 'bad' });
+    g.players.forEach((Q, k) => { if (k !== j) Q.events.push({ type: 'toast', text: '📰 指名手配：トップの ' + P.name + '（特徴「' + tr + '」）。通報を当てるか KO すると賞金 +' + VS.BOUNTY, kind: 'warn' }); });
+    vsSay(g, j, 'wanted');
+  }
+  function vsBountyGet(g, j, how) {
+    const B = g.vsBounty; if (!B || B.j !== j || g.pi === j) return;
+    g.vsBounty = null;
+    scorePts(g, VS.BOUNTY, '📰 指名手配の賞金（' + how + '）');
+    g.players.forEach((Q, k) => Q.events.push({ type: 'toast', text: '📰 ' + g.players[g.pi].name + ' が指名手配の ' + g.players[j].name + ' を' + (how === 'KO' ? '倒した' : '捕まえた') + '！ 賞金 +' + VS.BOUNTY, kind: k === g.pi ? 'good' : 'info' }));
+  }
+  // 🕵 ネタばらし（2026-12-16・本人：CPU と遊んでも楽しく）：試合のあと、だれが何をしていたかを全部見せる（だまされた実感・次は見ぬこう）
+  //   スった財布のその後（res）：esc 逃げきり・plant だれかに入れた・conf 終点で没収・frameOk 入れた財布で別の人が捕まった
+  function vsMark(g, w, res, who) {
+    const c = (g.vsCrimes || []).find((x) => x.kind === 'スリ' && x.by === w.by && x.t === (w.t0 != null ? w.t0 : w.t));
+    if (c && !(c.res === 'frameOk' || c.res === 'conf' && res === 'plant')) { c.res = res; if (who != null) c.who = who; }
+  }
+  function vsLog(g) { return (g.vsCrimes || []).map((c) => ({ st: c.st, ph: c.ph, by: c.by, kind: c.kind, vic: c.vic, caught: !!c.caught, res: c.res || '', who: c.who == null ? -1 : c.who, nw: c.w.length, dis: !!c.dis, cam: !!c.pub, nph: (c.phs || []).length })); }
+  function vsRecap(log, me, names) {
+    const nm = (k) => k === me ? 'あなた' : names[k] || '？', M = [];
+    for (const c of log || []) { // 続けて殴ったものは 1 行に（「3 発」）
+      const p = M[M.length - 1];
+      if (p && c.kind === 'ライバルを殴った' && p.kind === c.kind && p.by === c.by && p.vic === c.vic && p.st === c.st && p.ph === c.ph && p.dis === c.dis) { p.n = (p.n || 1) + 1; p.caught = p.caught || c.caught; p.nw = Math.max(p.nw, c.nw); }
+      else M.push(Object.assign({}, c));
+    }
+    return M.map((c) => {
+      const when = c.ph === 'stop' ? c.st + ' 駅目（停車中）' : (c.st + 1) + ' 駅目の手前';
+      let t = nm(c.by) + (c.dis ? '（👴 変装中）' : '') + ' が';
+      if (c.kind === 'スリ') t += '乗客の財布をスった' + (c.caught ? ' → 🚓 通報されて捕まった' : c.res === 'esc' ? ' → 👛 逃げきった（+' + VS.STEAL + '）' : c.res === 'plant' ? ' → 👛 だれかのかばんへ' : c.res === 'frameOk' ? ' → 😈 入れた財布で ' + nm(c.who) + ' が捕まった' : c.res === 'conf' ? ' → 🧳 終点で ' + nm(c.who) + ' のかばんから没収' : '');
+      else if (c.kind === 'なすりつけ') t += (c.vic >= 0 ? (c.vic === me ? '😱 あなた' : nm(c.vic)) + 'のかばんに' : '乗客のかばんに') + '財布をこっそり入れた';
+      else if (c.kind === 'ライバルを殴った') t += (c.vic === me ? 'あなた' : nm(c.vic)) + 'を殴った' + (c.n > 1 ? '（' + c.n + ' 発）' : '');
+      else t += vsWhat(c.kind).replace(/る$/, 'った').replace('ぶつけった', 'ぶつけた');
+      if (c.kind !== 'スリ' && c.caught) t += ' → 🚓 捕まった';
+      if (c.cam) t += '（📹 防犯カメラに写っていた）'; else if (c.nph) t += '（📸 スマホで撮られていた）';
+      if (c.by !== me && c.nw === 0 && !c.nph && !c.cam && !c.caught) t += '（だれも見ていなかった）';
+      return { when, t, mine: c.by === me, me: c.vic === me || c.who === me };
+    });
+  }
+  // 😤 CPU のねらい（2026-12-16・本人：CPU がプレイヤーをねらってくる）：通報した人・KO した人（90 秒）か、点がいちばん多い人
+  function vsPrey(g, i) {
+    const P = g.players[i], gr = P.pl.vsGrudge, ok = (j) => j !== i && g.players[j] && !g.players[j].out && !g.players[j].away && !g.players[j].pl.plat;
+    if (gr && g.t - gr.t < 90 && ok(gr.j)) return { j: gr.j, why: 'grudge' };
+    let b = -1, bs = 40; g.players.forEach((Q, j) => { if (ok(j) && Q.pl.earned > bs && Q.pl.earned > P.pl.earned) { bs = Q.pl.earned; b = j; } });
+    return b >= 0 ? { j: b, why: 'lead' } : null;
+  }
+  // 👂 気配（2026-12-16・本人）：CPU が人のプレイヤーのすぐ近くで悪いことをしようとしているのに、その人が見ていないときは「ごそごそ」と知らせる
+  function vsNoise(g, i, text) {
+    const pl = g.players[i].pl;
+    g.players.forEach((Q, k) => {
+      if (k === i || Q.cpu || Q.out || Q.down || Q.away) return;
+      if (dist2(Q.pl.x, Q.pl.z, pl.x, pl.z) > 3.2 || vsSees(g, k, pl.x, pl.z) || g.t - (Q.pl.vsNoiseT || -99) < 14) return;
+      Q.pl.vsNoiseT = g.t; Q.events.push({ type: 'toast', text, kind: 'warn' });
+    });
+  }
   // 💬 CPU がしゃべる（2026-12-16・本人：CPU と遊んでも楽しく）：出来事への反応を一言。名前は出るが、どの乗客かは分からない（体の上には出さない）
-  //   性格（i % 3）：0 まじめ・1 ふつう・2 ワル。同じ CPU は 7 秒・全体で 2.5 秒あける
+  //   性格（i % 3）：0 まじめ・1 ふつう・2 ワル。同じ CPU は 9 秒・全体で 4 秒あける
   const VS_SAY = {
     caught: [['すみません…出来心でした…', 'うわっ、バレた！', 'チッ…見てやがったか'], ['申し訳ありません…', 'え、なんで分かったの！？', '覚えてろよ…']],
     framed: [['えっ、私のかばんに財布が！？ 知りません！', 'ちょ、ちょっと待って、それ私のじゃない！', 'ハメやがったな…！ だれだ！']],
@@ -1182,11 +1301,13 @@
     heavy: [['…あれ？ かばんが重い気がします', 'ん？ かばん、なんか重くない？', '…だれか、オレのかばんに何か入れたな？']],
     lead: [['{n}さん、ちょっと稼ぎすぎでは…？', '{n}さん、点とりすぎじゃない？', 'おい {n}、調子乗んなよ']],
     seat: [['次の駅で、だれか降りそうですね', '降りそうな人、どこかな…', '次の席はオレのもんだ']],
+    revenge: [['{n}さん、さっきのお返しです…', '{n}、さっきはよくもやったな…', 'おい {n}、借りは返すぜ']],
     end: [['そんな…財布なんて知りません！', 'え、財布！？ なんで！？', 'クソッ、最後に押しつけられた！']],
+    wanted: [['指名手配…！？ 私、良いことしかしてません！', 'えっ、オレが手配犯！？', 'へっ、捕まえられるもんならな']],
   };
   function vsSay(g, i, key, v) {
     const P = g.players[i]; if (!P || !P.cpu || !vsOn(g) || P.out) return;
-    if (g.t - (P.saidT || -99) < 7 || g.t - (g.vsSayT || -99) < 2.5) return;
+    if (g.t - (P.saidT || -99) < 9 || g.t - (g.vsSayT || -99) < 4) return; // 気配・ネタの知らせと重ならないよう少しあけた（2026-12-16）
     const L = VS_SAY[key]; if (!L) return; const row = L[Math.floor(g.r() * L.length)];
     let t = row[i % 3] || row[0]; for (const k in v || {}) t = t.split('{' + k + '}').join(v[k]);
     P.saidT = g.vsSayT = g.t;
@@ -1212,13 +1333,16 @@
     const pos = (t) => t == null ? null : t >= PID ? (() => { const Q = g.players[t - PID]; return Q && !Q.out && !Q.down && !Q.pl.plat ? Q.pl : null; })() : (() => { const q = person(g, t); return q && (q.state === 'stand' || q.state === 'seated') ? q : null; })();
     if (!pos(mem.plTgt)) {
       mem.plTgt = null; mem.susEnd = 0; let bd = 9;
-      if (g.r() < 0.3 + mem.vsBad * 0.6) g.players.forEach((Q, j) => { if (j === i || Q.out || Q.down || Q.pl.plat) return; const d = dist2(Q.pl.x, Q.pl.z, pl.x, pl.z); if (d < bd) { bd = d; mem.plTgt = PID + j; } });
+      const pv = vsPrey(g, i); // 😤 うらんでいる人・トップの人のかばんをねらう（遠くても歩いていく）
+      if (pv && g.r() < (pv.why === 'grudge' ? 0.85 : 0.35 + mem.vsBad * 0.4)) { const Q = g.players[pv.j]; if (!Q.down && dist2(Q.pl.x, Q.pl.z, pl.x, pl.z) < 14) { mem.plTgt = PID + pv.j; if (pv.why === 'grudge') vsSay(g, i, 'revenge', { n: Q.name }); } }
+      if (mem.plTgt == null && g.r() < 0.3 + mem.vsBad * 0.6) g.players.forEach((Q, j) => { if (j === i || Q.out || Q.down || Q.pl.plat) return; const d = dist2(Q.pl.x, Q.pl.z, pl.x, pl.z); if (d < bd) { bd = d; mem.plTgt = PID + j; } });
       if (mem.plTgt == null) { bd = 6; for (const q of g.people) { if (!(q.state === 'stand' || q.state === 'seated')) continue; const d = dist2(q.x, q.z, pl.x, pl.z); if (d < bd) { bd = d; mem.plTgt = q.id; } } }
       if (mem.plTgt == null) return false;
     }
     const T = pos(mem.plTgt), dx = T.x - pl.x, dz = T.z - pl.z, d = Math.hypot(dx, dz);
     inp.yaw = Math.atan2(-dx, -dz); inp.pitch = mem.plTgt >= PID ? -0.1 : T.state === 'seated' ? -0.45 : -0.15;
-    if (d > 0.9) { inp.mz = 0.6; return true; }
+    if (d > 0.9) { inp.mz = d > 3 ? 0.85 : 0.6; return true; }
+    if (mem.plTgt >= PID && d < 2.5) vsNoise(g, i, '🎒 …すぐうしろで、だれかがごそごそしている。かばんに気をつけて！');
     if (vsSusStep(g, i, inp, mem, 0.8 + g.r() * 0.8)) return true; // 🕵 入れる前にもキョロキョロ
     if (g.prompt && g.prompt.act === 'plant' && g.prompt.id === mem.plTgt) { inp.action = true; mem.plTgt = null; mem.susEnd = 0; }
     return true;
@@ -1241,38 +1365,47 @@
     if (vsBotPlant(g, i, inp, mem)) return true;
     if (g.phase === 'travel' && mem.fkSt !== g.station) { mem.fkSt = g.station; mem.fkT = g.r() < 0.2 ? g.t + 4 + g.r() * 25 : -1; } // ときどき意味なくキョロキョロ（フェイク）
     if (mem.fkT > 0 && g.t > mem.fkT && g.t < mem.fkT + 2 && pl.seat < 0) { pl.vsSus = g.t + 2.5; inp.yaw = pl.yaw + Math.sin(g.t * 4.5 + i) * 0.08; return true; }
+    if (g.phase === 'travel' && mem.camSt !== g.station) { mem.camSt = g.station; mem.camT = g.r() < 0.45 - mem.vsBad * 0.3 ? g.t + 4 + g.r() * 30 : -1; } // 📸 まじめな CPU ほど、ときどき録画する
+    if (mem.camT > 0 && g.t > mem.camT && g.phase === 'travel') { mem.camT = -1; const k = SKILLS.findIndex((x) => x.key === 'cam'); if (!(pl.buffs && pl.buffs.cam) && pl.toku >= skillCost(g, k) + 10) { inp.skill = k; return true; } }
+    if (g.phase === 'travel' && pl.seat >= 0 && mem.vsBad >= 0.6 && mem.vsGo && g.t > mem.vsT && g.prompt && g.prompt.act === 'stand') { inp.action = true; return true; } // 大胆な CPU は、座っていても立ち上がってスりに行く
     if (g.phase !== 'travel' || pl.seat >= 0 || pl.plat || P.leaving) return false;
-    if ((mem.vsGo && g.t > mem.vsT - 1 || mem.vsFight && g.t > mem.vsFT - 1) && !(pl.buffs && pl.buffs.disguise) && mem.vsDisSt !== g.station) { // 👴 悪いことの前に変装（徳があれば・駅に 1 回まで考える）
-      mem.vsDisSt = g.station; const k = SKILLS.findIndex((x) => x.key === 'disguise');
-      if (g.r() < 0.6 && pl.toku >= skillCost(g, k)) { inp.skill = k; return true; }
+    if (vsDarkNow(g) && mem.darkSt !== g.station) { mem.darkSt = g.station; if (g.r() < mem.vsBad) { mem.vsGo = true; mem.vsT = g.t; } } // 💡 停電はチャンス（大胆な CPU ほど）
+    if ((mem.vsGo && g.t > mem.vsT - 1 || mem.vsFight && g.t > mem.vsFT - 1) && !(pl.buffs && (pl.buffs.disguise || pl.buffs.shadow)) && !vsDarkNow(g) && mem.vsDisSt !== g.station) { // 👴 悪いことの前に変装・🕶 気配を消す（徳があれば・駅に 1 回まで考える）
+      mem.vsDisSt = g.station; const r = g.r(), k = SKILLS.findIndex((x) => x.key === 'disguise'), k2 = SKILLS.findIndex((x) => x.key === 'shadow');
+      if (r < 0.45 && pl.toku >= skillCost(g, k)) { inp.skill = k; return true; }
+      if (r < 0.75 && pl.toku >= skillCost(g, k2)) { inp.skill = k2; mem.vsT = Math.min(mem.vsT, g.t + 1); mem.vsFT = Math.min(mem.vsFT, g.t + 1); return true; }
     }
-    if (mem.vsFSt !== g.station) { mem.vsFSt = g.station; mem.vsFight = g.r() < mem.vsBad * 0.5; mem.vsFT = g.t + 5 + g.r() * 20; } // 🆚 ライバルを殴りに行く（大胆な CPU ほど）
+    if (mem.vsFSt !== g.station) { const pv = vsPrey(g, i); mem.vsFSt = g.station; mem.vsFight = g.r() < mem.vsBad * 0.5 + (pv && pv.why === 'grudge' ? 0.4 : 0); mem.vsFT = g.t + 5 + g.r() * 20; mem.vsFTgt = pv && g.r() < (pv.why === 'grudge' ? 0.9 : 0.5) ? pv.j : -1; } // 🆚 ライバルを殴りに行く（大胆な CPU ほど）
     if (mem.vsFight && g.t > mem.vsFT && pl.stamina > 30) {
       let T = null, td = 4;
-      g.players.forEach((Q, j) => { if (j === i || Q.out || Q.down || Q.away || Q.pl.plat || Q.pl.seat >= 0 || Q.vsInv > g.t) return; const d = dist2(Q.pl.x, Q.pl.z, pl.x, pl.z); if (d < td) { td = d; T = Q; } });
+      const fok = (Q, j) => !(j === i || Q.out || Q.down || Q.away || Q.pl.plat || Q.pl.seat >= 0 || Q.vsInv > g.t);
+      { const Q = g.players[mem.vsFTgt]; if (Q && fok(Q, mem.vsFTgt) && dist2(Q.pl.x, Q.pl.z, pl.x, pl.z) < 12) { T = Q; td = dist2(Q.pl.x, Q.pl.z, pl.x, pl.z); } } // 😤 ねらった相手のところへ歩いていく
+      if (!T) g.players.forEach((Q, j) => { if (!fok(Q, j)) return; const d = dist2(Q.pl.x, Q.pl.z, pl.x, pl.z); if (d < td) { td = d; T = Q; } });
       if (T && !(vsWatched(g, i) && mem.vsBad < 0.85 && T.pl.stamina > VS.KO_AT)) {
         const dx = T.pl.x - pl.x, dz = T.pl.z - pl.z;
         inp.yaw = Math.atan2(-dx, -dz); inp.pitch = Math.atan2(C.EYE_STAND - 0.3 - eyeY(g), Math.max(0.3, td));
-        if (td > 1.1) inp.mz = 0.8; else if (pl.punchCD <= 0) { inp.punch = true; if (T.pl.stamina <= VS.KO_AT) mem.vsFight = g.r() < mem.vsBad * 0.3; }
+        if (td > 1.1) { inp.mz = 0.8; if (td < 3) vsNoise(g, i, '⚠ だれかが、こっちへずんずん近づいてくる…！'); } else if (pl.punchCD <= 0) { inp.punch = true; if (T.pl.stamina <= VS.KO_AT) mem.vsFight = g.r() < mem.vsBad * 0.3; }
         return true;
       }
     }
-    if (mem.vsSt !== g.station) { mem.vsSt = g.station; mem.vsGo = g.r() < mem.vsBad; mem.vsT = g.t + 8 + g.r() * 25; mem.vsTgt = -1; }
+    if (mem.vsSt !== g.station) { mem.vsSt = g.station; mem.vsGo = g.r() < Math.min(0.95, mem.vsBad * (vsEvNow(g, 'cctv') ? 0.5 : 1) + (vsEvNow(g, 'pay') ? 0.25 : 0)); mem.vsT = g.t + 10 + g.r() * 14; mem.vsTgt = -1; } // 📹 カメラの区間は控えめ・💸 給料日は張りきる
     if (!mem.vsGo || g.t < mem.vsT) return false;
     let T = person(g, mem.vsTgt);
     if (!T || T.vsRobbed || T.state === 'gone' || T.state === 'exit') {
       let bd = 6; T = null;
       for (const q of g.people) { if (q.vsRobbed || !(q.state === 'stand' || q.state === 'seated')) continue; const d = dist2(q.x, q.z, pl.x, pl.z); if (d < bd) { bd = d; T = q; } }
-      if (!T) return false; mem.vsTgt = T.id; mem.susEnd = 0; pl.vsWant = 0;
+      if (!T) return false; mem.vsTgt = T.id; mem.susEnd = 0; mem.vsTry = 0; pl.vsWant = 0;
     }
     const dx = T.x - pl.x, dz = T.z - pl.z, d = Math.hypot(dx, dz);
     inp.yaw = Math.atan2(-dx, -dz); inp.pitch = T.state === 'seated' ? -0.45 : -0.15;
     if (d > 0.9) { inp.mz = 0.6; return true; }
-    if (vsSusStep(g, i, inp, mem, 1.5 + g.r() * 1.5)) return true; // 🕵 スる前にキョロキョロ（怪しいくせ）
+    if (vsSusStep(g, i, inp, mem, 1.5 + g.r() * 1.5)) { vsNoise(g, i, '👂 近くで、だれかがキョロキョロしている気配…（見ていればスるところを見つけられるかも）'); return true; } // 🕵 スる前にキョロキョロ（怪しいくせ）
     pl.vsWant = T.id;
-    if (pr && pr.act === 'pocket' && pr.id === T.id) {
+    if (!mem.vsTry) mem.vsTry = g.t;
+    if (g.t - mem.vsTry > 12) { mem.vsTgt = -1; mem.vsTry = 0; mem.susEnd = 0; pl.vsWant = 0; return true; } // 12 秒スれなければ、ほかの人をねらう
+    if (vsPocketPrompt(g, T, d)) { // CPU は照準を使わずに、ねらった人を直接スる（満員だと照準がとなりの人に当たって、ずっとスれなかった・2026-12-16）
       if (vsWatched(g, i) && mem.vsBad < 0.85 && g.r() > 0.02) { mem.susEnd = 0; return true; } // 見られていそうなら待つ（大胆な CPU は気にしない）。待ったら、やる前にもう一度キョロキョロ
-      inp.action = true; mem.susEnd = 0; mem.vsGo = g.r() < mem.vsBad * 0.3; mem.vsT = g.t + 15; return true;
+      inp.vsPocket = T.id; mem.susEnd = 0; mem.vsTry = 0; mem.vsGo = g.r() < mem.vsBad * 0.3; mem.vsT = g.t + 15; return true;
     }
     return true;
   }
@@ -1619,11 +1752,15 @@
       }
       case 'revive': revive(g, pr.id - PID); break;
       case 'salt': {
-        const p = person(g, pr.id); if (!p) return;
+        const p0 = person(g, pr.id); if (!p0) return;
         emit(g, { type: 'sfx', name: 'whoosh' });
-        if (p.possessed) { p.possessed = false; p.expr = 'surprised'; p.exprT = 3; bubble(g, p, 'はっ…私は何を…？', 2.2); }
-        else { p.bxDone = true; bubble(g, p, 'ぎゃああ…（成仏）', 1.8); p.state = 'gone'; releaseSlot(g, p); if (p.seat >= 0) { freeSeat(g, g.seats[p.seat], p.id); p.seat = -1; } }
-        g.stats.salt = (g.stats.salt || 0) + 1; deed(g, 25, '🧂 塩で除霊した');
+        // 塩はまわりにも飛ぶ：となり（1m 以内）の取りつかれた人もいっしょに除霊（2026-12-18・アンケート：人が重なってクリアしにくい）
+        for (const p of [p0].concat(g.people.filter((q) => q !== p0 && haunted(q) && dist2(q.x, q.z, p0.x, p0.z) < 1))) {
+          if (!haunted(p)) continue;
+          if (p.possessed) { p.possessed = false; p.expr = 'surprised'; p.exprT = 3; bubble(g, p, 'はっ…私は何を…？', 2.2); }
+          else { p.bxDone = true; bubble(g, p, 'ぎゃああ…（成仏）', 1.8); p.state = 'gone'; releaseSlot(g, p); if (p.seat >= 0) { freeSeat(g, g.seats[p.seat], p.id); p.seat = -1; } }
+          g.stats.salt = (g.stats.salt || 0) + 1; deed(g, 25, '🧂 塩で除霊した');
+        }
         break;
       }
       case 'expose': {
@@ -1722,6 +1859,7 @@
   function useSkill(g, idx) {
     const pl = g.player, sk = SKILLS[idx]; if (!sk || g.over) return false;
     if (g.mikiwame) { toast(g, '見極め線ではスキルは使えない', 'info'); return false; }
+    if (sk.vs && !vsOn(g)) { toast(g, sk.icon + ' ' + sk.name + ' は、たいせんだけで使える', 'info'); return false; }
     const cost = skillCost(g, idx);
     if (sk.key === 'brainwash' || sk.key === 'force') {
       if (pl.mode === sk.key) { pl.mode = null; return true; }
@@ -1773,6 +1911,8 @@
       emit(g, { type: 'sfx', name: 'drink' });
     } else {
       pl.buffs[sk.key] = sk.dur + (sk.key === 'glasses' ? 2 * ST(g, 'eye') : 0);
+      if (sk.key === 'cam') toast(g, '📸 録画をはじめた（' + sk.dur + ' 秒）。まわり ' + VS.CAM_D + 'm の悪いことは、向いていなくても写る', 'good');
+      if (sk.key === 'shadow') toast(g, '🕶 気配を消した（' + sk.dur + ' 秒）。いまなら、だれにも見られない（📸 と 📹 には写る）', 'good');
       if (sk.key === 'disguise') toast(g, '👴 お年寄りに変装した！ 座っている優しそうな人（会社員・OL・学生など）のすぐ前に立つと、譲ってくれる…かも', 'good'); // 2026-12-01・本人：変装できているか分からなかった
     }
     pl.toku -= cost; g.stats.skillsUsed++; skillCount(g, sk.key);
@@ -2401,6 +2541,7 @@
       const inp = P.cpu ? botInput(g, i) : ((inputs && inputs[i]) || {});
       playerStep(g, dt, inp);
       if (inp.vsRep && vsOn(g) && !P.out) vsReport(g, inp.vsRep === true ? g.aim : inp.vsRep);
+      if (inp.vsPocket && P.cpu && vsOn(g) && !P.out) { const q = person(g, inp.vsPocket); if (q && vsPocketPrompt(g, q, dist2(q.x, q.z, P.pl.x, P.pl.z))) vsPocket(g, q.id); } // 🫳 CPU のスリ
       if (P.pl.vsPick > 0) P.pl.vsPick = Math.max(0, P.pl.vsPick - dt);
       if (g.readOn && !P.out) mkTrack(g); // 🎯 だれの前に立っているか（人ごと）
     }
@@ -2713,6 +2854,7 @@
   function updatePhase(g, dt) {
     g.phaseT += dt;
     if (g.phase === 'travel') {
+      if (vsOn(g)) vsEvTick(g);
       if (g.phaseT >= C.T_TRAVEL) {
         g.phase = 'stop'; g.phaseT = 0; g.station++; withEach(g, () => { g.stats.stations++; if (g.bal2 && g.player.seat >= 0) bonusPts(g, 8, '💺 座ったまま 1 駅'); });
         g.doorSide = g.nextDoorSide || 1; g.doorsOpen = false; g.doorClose = C.T_STOP;
@@ -3293,7 +3435,7 @@
       if (p.possT <= 0) {
         const t = g.people.filter((q) => q !== p && !q.role && !q.possessed && q.state !== 'gone' && q.state !== 'exit' && q.state !== 'ko' && dist2(q.x, q.z, p.x, p.z) < 3.5)[0];
         if (t) {
-          t.possessed = true; t.expr = 'sleepy'; t.exprT = 99; bubble(g, t, 'ウゥ…（目がうつろ）', 2.2);
+          t.possessed = true; t.expr = 'dazed'; t.exprT = 9999; bubble(g, t, 'ウゥ…（目がうつろ）', 2.2);
           if (g.boss) g.boss.ids.push(t.id);
           p.bxDone = true; p.state = 'gone'; releaseSlot(g, p); if (p.seat >= 0) { freeSeat(g, g.seats[p.seat], p.id); p.seat = -1; }
           toast(g, '👻 幽霊が乗客に乗り移った…！ 🧂 塩をまけ', 'warn');
@@ -3345,10 +3487,23 @@
     }
   }
   // 塩をまく（幽霊・乗り移られた人）
+  const haunted = (q) => q && q.state !== 'gone' && q.state !== 'ko' && q.state !== 'exit' && (q.possessed || (q.role === 'bx' && q.bxk === 'ghost' && !q.bxDone));
+  // 満員だと、照準が手前の人に当たって取りつかれた人をねらえなかった（2026-12-18・アンケート「幽霊の駅は人が重なってクリアしにくい」）：
+  //   照準の人がちがっても、前のほう（左右 40° くらい）2.2m 以内か、すぐそば 1.2m 以内に取りつかれた人がいれば、その人に塩をまける
+  function saltNear(g) {
+    const pl = g.player, fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw); let best = null, bd = 99;
+    for (const q of g.people) {
+      if (!haunted(q)) continue;
+      const dx = q.x - pl.x, dz = q.z - pl.z, d = Math.hypot(dx, dz); if (d > 2.2) continue;
+      const c = d > 0.01 ? (dx * fx + dz * fz) / d : 1; if (!(d < 1.2 || c > 0.75)) continue;
+      const sc = d * (2 - c); if (sc < bd) { bd = sc; best = q; }
+    }
+    return best;
+  }
   function saltPrompt(g, ap, apd) {
-    if (!ap || apd > 2.0 || ap.state === 'gone' || ap.state === 'ko') return null;
-    if (ap.possessed || (ap.role === 'bx' && ap.bxk === 'ghost' && !ap.bxDone)) return { act: 'salt', label: '🧂 塩をまいて除霊する', id: ap.id };
-    return null;
+    if (!g.people.some(haunted)) return null;
+    const t = haunted(ap) && apd <= 2.2 ? ap : saltNear(g);
+    return t ? { act: 'salt', label: '🧂 塩をまいて除霊する', id: t.id } : null;
   }
   // 次の駅に着いたら、ボス駅の結果
   // 1 駅ごとの結果（シェアの絵文字に使う）：🏆 ボス駅クリア・💀 ボス駅失敗・🟩 座れた・🟨 立ちっぱなし・🟥 倒れた
@@ -4182,12 +4337,12 @@
   }
 
   return {
-    VS, vsOn, vsDuo, vsCanReport, vsReport, vsLook, vsLookGen, vsTraits,
+    VS, VS_EV, vsEvNow, vsDarkNow, vsOn, vsDuo, vsLog, vsRecap, vsCanReport, vsReport, vsLook, vsLookGen, vsTraits,
     PTYPES, diagnose, villainKO, BOSS, bossStatus, STORY, STORY_EV, storyDef, storyStars, VIEWS,
     C, LINE, LOOP_N, loopPlan, styleOf, TYPES, SKILLS, ITEMS, ACHIEVEMENTS, TITLES, DOORS, STATS, STAT_MAX, STAT_CAP_TOTAL, STAT_CAP_FAIR, normStats, statSum, capStats, xpNeed, levelOf, statPoints, xpGain,
     DAILY_RULES, dailyRule, hasRule, saveGame, loadGame,
     teamScore, reviveCost,
     CPU_LV, styleLv, styleParse, guestOn, boardEta, create, update, updateMulti, movePlayer, ghostStep, ghostMove, dropPlayer, botInput, finalScoreOf, standings, setCtx, PID, finalScore, checkAchievements, observe, stationName, nextStation, lastStation, person, titleFor, skillCost, rng,
-    KO_PTS, REPORT_T, STORY_END, STORY_END_BEST, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { vsPocket, vsPocketPrompt, vsPlant, vsPlantPrompt, warmup, pickType, say, seatLife, seatPrompt, tripTarget, doTrip, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
+    KO_PTS, REPORT_T, STORY_END, STORY_END_BEST, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { vsCrime, vsArrive, vsDepart, vsEvStart, vsBountySet, vsSees, vsPocket, vsPocketPrompt, vsPlant, vsPlantPrompt, warmup, pickType, say, seatLife, seatPrompt, tripTarget, doTrip, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
   };
 });
