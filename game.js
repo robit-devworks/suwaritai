@@ -854,6 +854,7 @@
   }
   // ---------------------------------------------------------------- 衣装（ボス駅・注意できる悪者の 3D の見た目）
   // p.look.costume で決まる。体の上に部品を足したり、頭を動物に取りかえたりする
+  let STRIPE_M = null;
   function costumeOf(p) { return (p.look && p.look.costume) || ''; }
   function addCostume(H, p, c) {
     const h = p.h, L = p.look, head = H.headMesh, headP = H.head, torso = H.torso;
@@ -1001,6 +1002,15 @@
     } else if (c === 'nomi') {
       const band = new T3.Mesh(new T3.TorusGeometry(1.0, 0.12, 6, 16), M(L.tie || '#c0392b')); band.rotation.x = Math.PI / 2 - 0.3; band.position.y = 0.45; head.add(band); // ネクタイのはちまき
       H.drunk = true;
+    } else if (c === 'convict') { // 🚓 脱獄犯（白黒しましまの服・布に模様をはる・2026-12-20）
+      if (!STRIPE_M) {
+        const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; const x = cv.getContext('2d');
+        for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#1b1b1d' : '#f0f0f0'; x.fillRect(0, i * 8, 4, 8); }
+        const tx = new T3.CanvasTexture(cv); tx.magFilter = T3.NearestFilter; tx.minFilter = T3.LinearFilter;
+        STRIPE_M = LOOK2 ? new T3.MeshToonMaterial({ color: '#ffffff', map: tx, gradientMap: TOON_G }) : new T3.MeshLambertMaterial({ color: '#ffffff', map: tx });
+      }
+      const tm = lam(p.look.top), bm = lam(p.look.bottom);
+      H.root.traverse((o) => { if (o.isMesh && (o.material === tm || o.material === bm)) o.material = STRIPE_M; });
     } else if (c === 'ninja') {
       const hood = new T3.Mesh(USPH, M('#1c1c22')); hood.scale.set(1.08, 1.1, 1.08); head.add(hood);
       const eyes = new T3.Mesh(box(1.4, 0.32, 0.4), M(L.skin)); eyes.position.set(0, 0.12, 0.85); head.add(eyes);
@@ -1353,6 +1363,11 @@
       const yaw = angDiff(H.ry, Math.atan2(pl.x - p.x, pl.z - p.z));
       if (Math.abs(yaw) < 1.6) { tgt.hy = yaw * 0.8; tgt.hp = 0; }
     }
+    if (p.role === 'bx' && p.bxk === 'convict' && !p.bxDone && st !== 'ko' && !seated && anim !== 'board') { // 🚓 挙動不審：キョロキョロ・ちらっと後ろ・足ぶみ
+      const ph = Math.floor(now * 1.4 + p.id * 0.37), rn = Math.sin(ph * 12.9898 + p.id * 78.233) * 43758.5453, rr = rn - Math.floor(rn);
+      tgt.hy = (rr - 0.5) * 2.4; tgt.hp = rr > 0.8 ? -0.25 : 0.12; tgt.hr = 0;
+      if (st === 'stand') tgt.kneeL += Math.max(0, Math.sin(now * 13 + p.id)) * 0.16;
+    }
     if (H.costume) costumePose(H, p, tgt, now, g);
     // 補間
     const k = Math.min(1, dt * (st === 'fight' || H.flipFast ? 14 : 7));
@@ -1441,16 +1456,42 @@
   // ================================================================ 世界の同期
   const humans = new Map();
   const itemMeshes = new Map();
+  // 🦾 マジックハンドのアニメーション（見た目だけ・2026-12-20・本人）：手もとから、じゃばらのマジックハンドがシャキーンと伸びて、
+  //   先のつめでつかんで、物ごと手もとへもどってくる。伸びる 0〜0.3 秒・つかむ 〜0.42 秒・もどる 〜0.75 秒
+  const handFly = [], HAND_T = [0.3, 0.42, 0.75];
+  function makeGrabber() {
+    const g = new T3.Group(), lat = new T3.Group(); g.add(lat); // lat：じゃばら（z の 0〜1 に作って、z の大きさで伸び縮み）
+    const red = lam('#e0352b'), yel = lam('#f5c518'), gray = lam('#c8ccd2'), N = 10, W = 0.045;
+    for (let i = 0; i < N; i++) for (const sx of [-1, 1]) { // X の形を、はしどうしがつながるようにならべる（z だけ伸ばすと、X がつぶれて伸びて見える）
+      const bar = new T3.Mesh(box(0.012, 0.012, Math.hypot(2 * W, 1 / N)), sx > 0 ? red : yel); bar.position.set(0, 0, (i + 0.5) / N); bar.rotation.y = sx * Math.atan2(2 * W, 1 / N); lat.add(bar);
+      if (sx > 0) for (const px of [-W, W]) { const pin = new T3.Mesh(USPH, gray); pin.scale.set(0.012, 0.012, 0.012 / N); pin.position.set(px, 0, (i + (px > 0 ? 1 : 0)) / N); lat.add(pin); } // つなぎ目のピン
+    }
+    const tip = new T3.Group(); g.add(tip); // 先のつめ（伸び縮みしない）
+    const base = new T3.Mesh(new T3.CylinderGeometry(0.03, 0.03, 0.03, 10), red); base.rotation.x = Math.PI / 2; tip.add(base);
+    const claws = [];
+    for (const sx of [-1, 1]) { const c = new T3.Group(); c.position.x = sx * 0.025; tip.add(c); const f = new T3.Mesh(box(0.012, 0.02, 0.08), gray); f.position.z = 0.04; c.add(f); const k = new T3.Mesh(box(0.025, 0.02, 0.012), gray); k.position.set(-sx * 0.01, 0, 0.078); c.add(k); claws.push([c, sx]); }
+    const grip = new T3.Mesh(box(0.035, 0.09, 0.035), yel); grip.position.set(0, -0.04, -0.03); g.add(grip); // 手で持つ所
+    g.userData = { lat, tip, claws };
+    return g;
+  }
   const ITEM_GEO = {
     wallet: [box(0.11, 0.025, 0.08), '#6b3f22'], phone: [box(0.075, 0.012, 0.15), '#111'], pass: [box(0.09, 0.006, 0.06), '#3ba0e0'],
-    hanky: [box(0.14, 0.01, 0.14), '#f39ac0'], umbrella: [new T3.CylinderGeometry(0.04, 0.012, 0.78, 8), '#1f3a6b'], teeth: [new T3.TorusGeometry(0.045, 0.018, 6, 12, Math.PI), '#f5f0e8'], scroll: [new T3.CylinderGeometry(0.03, 0.03, 0.2, 10), '#d9c08a'],
+    hanky: [box(0.14, 0.01, 0.14), '#f39ac0'],
+    // 🥕 商店街前の野菜（2026-12-20）
+    daikon: [new T3.CylinderGeometry(0.04, 0.015, 0.34, 8), '#f4f1e6'], carrot: [new T3.ConeGeometry(0.035, 0.2, 8), '#ee7a1f'], cabbage: [new T3.SphereGeometry(0.1, 10, 8), '#8fcf5a'], tomato: [new T3.SphereGeometry(0.05, 10, 8), '#e0352b'],
+    negi: [new T3.CylinderGeometry(0.018, 0.018, 0.45, 6), '#f2f2e8'], potato: [new T3.SphereGeometry(0.05, 8, 6), '#b08a52'], eggplant: [new T3.CapsuleGeometry ? new T3.CapsuleGeometry(0.035, 0.1, 4, 8) : new T3.CylinderGeometry(0.035, 0.035, 0.15, 8), '#4b2a63'], pumpkin: [new T3.SphereGeometry(0.11, 10, 8), '#2f5a32'], umbrella: [new T3.CylinderGeometry(0.04, 0.012, 0.78, 8), '#1f3a6b'], teeth: [new T3.TorusGeometry(0.045, 0.018, 6, 12, Math.PI), '#f5f0e8'], scroll: [new T3.CylinderGeometry(0.03, 0.03, 0.2, 10), '#d9c08a'],
   };
   function makeItemMesh(key) {
     const [geo, col] = ITEM_GEO[key] || ITEM_GEO.wallet;
     const g = new T3.Group();
     const m = new T3.Mesh(geo, lam(col)); g.add(m);
     if (key === 'teeth') { m.rotation.x = -Math.PI / 2; const gum = new T3.Mesh(new T3.TorusGeometry(0.045, 0.012, 6, 12, Math.PI), lam('#e57a8a')); gum.rotation.x = -Math.PI / 2; gum.position.y = 0.012; g.add(gum); }
-    if (key === 'scroll' || key === 'umbrella') m.rotation.z = Math.PI / 2;
+    if (key === 'scroll' || key === 'umbrella' || key === 'daikon' || key === 'carrot' || key === 'negi' || key === 'eggplant') m.rotation.z = Math.PI / 2;
+    if (key === 'potato') m.scale.set(1.3, 0.8, 1);
+    if (key === 'pumpkin') m.scale.set(1, 0.75, 1);
+    if (key === 'daikon' || key === 'carrot' || key === 'negi') { const lf = new T3.Mesh(new T3.ConeGeometry(0.04, 0.16, 6), lam('#3f9a3a')); lf.rotation.z = -Math.PI / 2; lf.position.x = key === 'negi' ? 0.3 : key === 'daikon' ? 0.24 : 0.16; g.add(lf); }
+    if (key === 'tomato' || key === 'eggplant') { const hb = new T3.Mesh(new T3.ConeGeometry(0.03, 0.03, 6), lam('#2f7a2a')); hb.position.set(key === 'eggplant' ? 0.09 : 0, key === 'eggplant' ? 0 : 0.05, 0); if (key === 'eggplant') hb.rotation.z = -Math.PI / 2; g.add(hb); }
+    if (SW.isVeg({ key })) g.userData.veg = key === 'cabbage' ? 0.1 : key === 'pumpkin' ? 0.08 : key === 'tomato' || key === 'potato' ? 0.045 : 0.035;
     if (key === 'umbrella') { const hd = new T3.Mesh(new T3.TorusGeometry(0.05, 0.012, 6, 10, Math.PI), lam('#6b4a2b')); hd.position.x = 0.4; hd.rotation.z = Math.PI / 2; g.add(hd); } // ☂ 柄
     if (key === 'phone') { const sc = new T3.Mesh(new T3.PlaneGeometry(0.065, 0.13), new T3.MeshBasicMaterial({ color: '#5ab0ff' })); sc.rotation.x = -Math.PI / 2; sc.position.y = 0.007; g.add(sc); }
     const sp = makeSpriteText('✨', { bg: 'rgba(0,0,0,0)', fg: '#ffe680', noTail: true }); sp.scale.set(0.5, 0.125, 1); sp.position.y = 0.18; g.add(sp); g.userData.spark = sp;
@@ -1579,10 +1620,28 @@
       if (!m) { m = makeItemMesh(it.key); scene.add(m); itemMeshes.set(it.id, m); }
       const ft = it.dropT != null ? (g.t - it.dropT) / (it.fly || 0.4) : 1, pl0 = g.player; // 置いたとき：手もとから見ている所へ、ふわっと投げる（0.4 秒）
       if (ft >= 0 && ft < 1 && it.dropBy === g.pi) { if (!m.userData.from) m.userData.from = [pl0.x, pl0.z]; const [x0, z0] = m.userData.from; m.position.set(x0 + (it.x - x0) * ft, 0.02 + 1.1 * (1 - ft) + (it.fly ? 0.25 + it.fly * 1.2 : 0.5) * Math.sin(Math.PI * ft), z0 + (it.z - z0) * ft); m.rotation.y = it.id + ft * 6; }
+      else if (m.userData.veg) { const ox = m.position.x, oz = m.position.z; m.position.set(it.x, m.userData.veg, it.z); const dd = Math.hypot(it.x - ox, it.z - oz); if (dd > 0.001 && dd < 1) m.children[0].rotation.x += dd / m.userData.veg; m.rotation.y = it.id; } // 🥕 転がる野菜
       else { m.userData.from = null; m.position.set(it.x, 0.02, it.z); m.rotation.y = it.id; }
       m.userData.spark.material.opacity = 0.5 + 0.5 * Math.sin(now * 5);
     }
     for (const [id, m] of itemMeshes) if (!ids.has(id)) { scene.remove(m); itemMeshes.delete(id); }
+    for (let i = handFly.length - 1; i >= 0; i--) {
+      const f = handFly[i]; if (f.t0 == null) f.t0 = now; const el = now - f.t0; // はじめて描くときから数える（描く時計とそろえる）
+      if (el >= HAND_T[2] || !(el >= 0)) { scene.remove(f.m); scene.remove(f.h); handFly.splice(i, 1); continue; }
+      const from = camera.localToWorld(new T3.Vector3(0.2, -0.24, -0.35)), to = new T3.Vector3(f.x, 0.06, f.z); // 右手から床の物へ
+      const full = from.distanceTo(to), U = f.h.userData;
+      let k; // 伸びている割合
+      if (el < HAND_T[0]) { const u = el / HAND_T[0]; k = 1 - Math.pow(1 - u, 3); } // シャキーン（はじめ速く）
+      else if (el < HAND_T[1]) k = 1 + 0.04 * Math.sin((el - HAND_T[0]) / (HAND_T[1] - HAND_T[0]) * Math.PI); // つかむ（少しはねる）
+      else { const u = (el - HAND_T[1]) / (HAND_T[2] - HAND_T[1]); k = 1 - u * u; } // もどる
+      const len = Math.max(0.05, full * k);
+      f.h.position.copy(from); f.h.lookAt(to); U.lat.scale.set(1, 1, len); U.tip.position.z = len;
+      const close = el < HAND_T[0] ? 0 : Math.min(1, (el - HAND_T[0]) / 0.08); // つめが閉じる
+      for (const [c, sx] of U.claws) c.rotation.y = sx * (0.55 - 0.65 * close);
+      if (el >= HAND_T[0]) { const tp = U.tip.getWorldPosition(new T3.Vector3()); f.m.position.set(tp.x, tp.y - 0.03, tp.z); f.m.scale.setScalar(1 - 0.5 * Math.max(0, (el - HAND_T[1]) / (HAND_T[2] - HAND_T[1]))); }
+      else f.m.position.set(f.x, f.m.userData.veg || 0.02, f.z);
+      if (!f.snap && el >= HAND_T[0]) { f.snap = 1; sfx('pick'); }
+    }
     // 空席
     const pulse = 0.25 + 0.2 * Math.sin(now * 6);
     glowMat.opacity = pulse;
@@ -2542,6 +2601,7 @@
     targetT -= dt;
     const cross = $('cross');
     cross.classList.toggle('aim', g.aim >= 0); cross.classList.toggle('mode', !!pl.mode);
+    { const hi = SW.SKILLS.findIndex((s) => s.key === 'hand'); cross.classList.toggle('hand', !RP.active && SLOT.includes(hi) && !!SW._internal.handTarget(g)); } // 🦾 マジックハンドでつかめる物に照準が合うと、オレンジの丸
     if (targetT <= 0) {
       targetT = 0.15;
       const p = g.aim >= 0 && g.aim < SW.PID ? SW.person(g, g.aim) : null;
@@ -2660,6 +2720,7 @@
         case 'guarded': addPop('ガードされた！', 'k'); break;
         case 'beam': { const p = SW.person(g, e.id); if (p) addBeam(camera.getWorldPosition(new T3.Vector3()).add(new T3.Vector3(0, -0.15, 0)), new T3.Vector3(p.x, SW._internal.headY(p), p.z)); break; }
         case 'sit': case 'stand': inp.yaw = g.player.yaw; inp.pitch = 0; break;
+        case 'handGrab': if (!RP.active) { const m = makeItemMesh(e.key), h = makeGrabber(); m.userData.spark.visible = false; m.position.set(e.x, m.userData.veg || 0.02, e.z); scene.add(m); scene.add(h); handFly.push({ m, h, x: e.x, z: e.z, t0: null }); sfx('whoosh'); } break;
         case 'skill': if (e.key === 'disguise' && !RP.active && G) { disgFem = Math.random() < 0.5 ? 1 : 0; disgCut = 1.6; const pl = G.player; setTimeout(() => puff(pl.x, pl.seat >= 0 ? 0.6 : 0.9, pl.z), 0); sfx('whoosh'); }
         { const s = SW.SKILLS.find(s => s.key === e.key); if (!e.quiet) addToast(s.icon + ' ' + s.name + '！', 'good'); if (!RP.active && G) track('スキル：' + s.name + (G.modeName && G.modeName !== 'normal' ? '（' + (MODE_JA[G.modeName] || G.modeName) + '）' : '')); break; } // どのスキルがよく使われるか数える
         case 'clear': sfx('clear'); break;
@@ -3014,7 +3075,7 @@
     // 片手で遊べるようになったお知らせ（スマホで、まだ選んでいない人に 1 回だけ。2026-11-13）
     if (profile.plays > 0 && !profile.upd1116 && !$('updCard').dataset.shown) { $('updCard').dataset.shown = 1; setTimeout(() => { if (state === 'title') { $('updCard').classList.remove('hidden'); track('大型アップデートのお知らせを出した'); } }, 700); } // 🎯 2026-11-16 の大型アップデート（遊んだことのある人に 1 回だけ）
     if (OH_ON && isTouch && profile.plays > 0 && !profile.ohSeen && !profile.joyFix && !(window.claude && window.claude.use)) { profile.ohSeen = 1; saveProfile(); setTimeout(() => { if (state === 'title') { $('oneHand').classList.remove('hidden'); track('片手のお知らせを出した'); } }, 900); }
-    else if (profile.plays > 0 && profile.newSkill !== 'transfer') { profile.newSkill = 'transfer'; saveProfile(); setTimeout(() => titleToast('🆕 新しいスキル「👴 変装」「🗣 ひとこと注意」「📱 乗換案内」！ Lv の画面の「🎒 スキルのセット」でつけかえられます'), 1200); }
+    else if (profile.plays > 0 && profile.newSkill !== 'hand') { profile.newSkill = 'hand'; saveProfile(); setTimeout(() => titleToast('🆕 新しいスキル「🦾 マジックハンド」（遠くの落とし物をつかむ）と、ボス駅「刑務所前」「商店街前」！ スキルは Lv の画面の「🎒 スキルのセット」でつけかえられます'), 1200); }
     // 新しく入ったもの（今日のルール・練習乗車）に「NEW」の印（2 週間だけ）
     const isNew = dk <= NEW_UNTIL;
     $('bDaily').querySelector('.newb') || (isNew && $('bDaily').insertAdjacentHTML('afterbegin', '<span class="newb">NEW</span>'));
@@ -3732,6 +3793,12 @@
   // ---- 📰 お知らせ：アップデートを日付ごとにまとめて出す（新しいものが上）。まだ読んでいない日があればボタンに赤い点
   // 小さな直し（ボタンの位置など）は書かない。遊ぶ人が「やってみよう」と思えることだけ。1 日 1 つにまとめる
   const NEWS = [
+    { d: '2026-12-20', t: '🚓 新しいボス駅「刑務所前」「商店街前」と 🦾 マジックハンド', items: [
+      '🚓 刑務所前：脱獄犯が 2 人、乗客にまぎれた！ キョロキョロしている人を 📋 手配書と見くらべて取り押さえろ（かならず立ち向かってくる）',
+      '🥕 商店街前：おばちゃんの袋がやぶれて、野菜 8 個が車内を転がる。次の駅までに全部拾え',
+      '🦾 新しいスキル「マジックハンド」：照準を合わせると、6m 先の落とし物をつかめる（Lv の画面の「🎒 スキルのセット」で入れてね）',
+      '🎆 花火大会前・女性専用車両の乗換駅はお休みにしました（アンケートの声から）',
+    ] },
     { d: '2026-12-15', t: '🚉 アンケートで名前ガチャチケット 10 枚！', items: [
       '🚉 楽しい・微妙なボス駅、スキル、モードと、追加してほしいボス駅・スキル・スキンを教えてください（5 回以上遊んだ人の結果の画面に出ます）',
       '🎫 答えると、名前ガチャチケットを 10 枚プレゼント',

@@ -107,6 +107,12 @@
     { key: 'umbrella', name: '傘', pts: 20, w: 5, weapon: 3 }, // 🆚 対戦版（2026-12-15・本人）：届ければ良いこと。持ったまま振ると攻撃力 3 倍の武器（ライバルにも効く）
   ];
 
+  // 🥕 商店街前の野菜（2026-12-20・アンケート）。落とし物と同じ g.items に入れて、拾うとすぐ集まる（持ち歩かない）
+  const VEG = [['daikon', '大根'], ['carrot', 'にんじん'], ['cabbage', 'キャベツ'], ['tomato', 'トマト'], ['negi', 'ねぎ'], ['potato', 'じゃがいも'], ['eggplant', 'なす'], ['pumpkin', 'かぼちゃ']];
+  const VEG_KEY = {}; for (const v of VEG) VEG_KEY[v[0]] = 1;
+  const isVeg = (it) => !!(it && (it.veg || VEG_KEY[it.key]));
+  const HAND_D = 6; // 🦾 マジックハンドの届く所
+
   // 今日のダイヤの特別ルール（毎日 1 つ。全員同じ）。ためしたいルールはここに足す（効き目は hasRule で見る）
   const DAILY_RULES = [
     { key: 'mekiki', icon: '🙈', name: '目利きの日', desc: '乗客をねらっても様子のカードが出ない。見た目と動きだけで見極めろ' },
@@ -155,6 +161,8 @@
     // 🆚 たいせんだけのスキル（2026-12-16・vs: 1。ふだんのセットには出さず、たいせんのときだけ 8・9 番目のボタンに出る）
     { key: 'cam', name: 'スマホで撮る', icon: '📸', cost: 20, dur: 12, vs: 1, desc: '（たいせんだけ）12 秒、まわり 10m の悪いことを撮る。向いていなくても・変装していても・気配を消していても写る。撮った相手の頭に 👀 が出て、正体も分かる。撮った悪いことで通報が当たると +30' },
     { key: 'shadow', name: '気配を消す', icon: '🕶', cost: 45, dur: 8, vs: 1, desc: '（たいせんだけ）8 秒、ライバルにも乗客にも見られない。📸 スマホと 📹 防犯カメラには写る。かばんの財布は消えない' },
+    // 🦾 マジックハンド（2026-12-20・アンケート「近くの落とし物を手元に持って来れるスキル」）。番号がずれないように、いちばん後ろに足す
+    { key: 'hand', name: 'マジックハンド', icon: '🦾', cost: 10, desc: '6m 先までの落とし物を 1 つ、手もとまでつかんでくる（向いている方を先に）。座ったままでも使える。商店街前の野菜も拾える' },
   ];
 
   // ステータス（やりこむとレベルが上がって割り振れる）。どれも 0〜10、1 ポイントの効き目は小さめ
@@ -1452,7 +1460,7 @@
     if (ap && ap.type === 'sick' && (ap.state === 'stand' || ap.state === 'walk') && ap.role !== 'faked' && !ap.checked && apd < 1.8) return { act: 'expose', label: '「…仮病じゃない？」と指摘する', id: ap.id };
     { const sp = stealPrompt(g, aimId); if (sp) return sp; }
     { const vp = vsPlantPrompt(g, aimId, ap, apd) || vsPocketPrompt(g, ap, apd); if (vp) return vp; }
-    for (const it of g.items) if (!it.taken && dist2(it.x, it.z, pl.x, pl.z) < 1.15 && !pl.carrying && !(it.dropBy === g.pi && g.t - it.dropT < 4)) return { act: 'pick', label: it.name + 'を拾う', id: it.id };
+    for (const it of g.items) if (!it.taken && dist2(it.x, it.z, pl.x, pl.z) < (isVeg(it) ? 1.3 : 1.15) && (!pl.carrying || isVeg(it)) && !(it.dropBy === g.pi && g.t - it.dropT < 4)) return { act: 'pick', label: it.name + 'を拾う', id: it.id };
     for (const s of g.seats) if (s.hog && !pl.plat && dist2(s.x, s.fz, pl.x, pl.z) < 0.95) {
       const q = person(g, s.hog); if (!q) continue;
       if (q.hogKind === 'bag' && pl.pitch < -0.45) return { act: 'throw', label: '👜 かばんをぶん投げて座る（カルマ+）', id: s.id };
@@ -1622,6 +1630,7 @@
       }
       case 'pick': {
         const it = g.items.find(i => i.id === pr.id); if (!it) return;
+        if (isVeg(it)) { vegPick(g, it); break; }
         it.taken = true; pl.carrying = it; g.items = g.items.filter(i => i !== it);
         hurt(g, 4, 'collapse');
         const owner = person(g, it.owner);
@@ -1712,17 +1721,20 @@
         const p = person(g, pr.id); if (!p) return;
         if (p.role === 'bx' && !p.bxDone) { // ボス駅の困った人
           const X = BX[p.bxk];
-          if (p.scary && gutsWin(g, p)) p.scary = false;
+          if (p.scary && p.bxk !== 'convict' && gutsWin(g, p)) p.scary = false; // 🚓 脱獄犯はかならず立ち向かってくる（2026-12-20・本人）
+          if (p.bxk === 'convict') { p.dispName = '脱獄犯'; p.look.top = '#e8e8e8'; p.look.topName = 'しましま'; p.look.bottom = '#e8e8e8'; p.look.costume = 'convict'; p.look.mask = false; }
+          if (p.scary && p.bxk === 'convict') { p.warned = true; bubble(g, p, g.r.pick(['捕まってたまるか！', 'どけぇ！']), 2.5); angerFight(g, p, '🚨 脱獄犯が立ち向かってきた！'); p.bxDone = true; g.stats.convict = (g.stats.convict || 0) + 1; break; }
           if (p.scary) { p.warned = true; bubble(g, p, g.r.pick(['あぁ？ なんか文句あんの？', 'は？ うるせぇな！']), 2.5); angerFight(g, p); p.bxDone = true; break; }
+          if (p.bxk === 'convict') g.stats.convict = (g.stats.convict || 0) + 1;
           p.bxDone = true; p.warned = true; p.expr = p.bxk === 'ninja' ? 'surprised' : 'sad'; p.exprT = 4; bubble(g, p, X.reply, 2.2);
           if (p.bxk === 'ninja') { p.dispName = '忍者'; p.look.top = '#1c1c22'; p.look.topName = '黒'; p.look.bottom = '#1c1c22'; p.look.costume = 'ninja'; }
-          if (p.bxk === 'animal' || p.bxk === 'cand' || p.bxk === 'ninja') { releaseSlot(g, p); if (p.seat >= 0) { freeSeat(g, g.seats[p.seat], p.id); p.seat = -1; } const d = nearestDoor(p.x); p.state = 'walk'; p.tx = d; p.tz = (p.z >= 0 ? 1 : -1) * 0.95; p.then = 'stand'; }
+          if (p.bxk === 'animal' || p.bxk === 'cand' || p.bxk === 'ninja' || p.bxk === 'convict') { releaseSlot(g, p); if (p.seat >= 0) { freeSeat(g, g.seats[p.seat], p.id); p.seat = -1; } const d = nearestDoor(p.x); p.state = 'walk'; p.tx = d; p.tz = (p.z >= 0 ? 1 : -1) * 0.95; p.then = 'stand'; }
           g.stats.warns++; deed(g, X.pts, (p.dispName || '') + '：' + X.label.replace(/^「|」.*$/g, ''));
           break;
         }
         if (!WARN_ROLES[p.role]) { // 人まちがい
-          p.expr = 'surprised'; p.exprT = 3; bubble(g, p, pr.wrong === 'bento' ? 'え？ 何も食べてませんけど…' : pr.wrong === 'ninja' ? 'え？ ただの会社員ですけど…' : 'え？ 私じゃないですけど…', 2.2);
-          g.stats.wrongWarn++; hurtMind(g, 8, '人まちがいで注意した'); emit(g, { type: 'sfx', name: 'buzzer' });
+          p.expr = 'surprised'; p.exprT = 3; bubble(g, p, pr.wrong === 'bento' ? 'え？ 何も食べてませんけど…' : pr.wrong === 'ninja' ? 'え？ ただの会社員ですけど…' : pr.wrong === 'convict' ? 'ええっ！？ ただの乗客ですけど！？' : 'え？ 私じゃないですけど…', 2.2);
+          g.stats.wrongWarn++; hurtMind(g, 8, pr.wrong === 'convict' ? '人まちがいで取り押さえた' : '人まちがいで注意した'); if (pr.wrong === 'convict') addKarma(g, 4, '人まちがいで取り押さえた'); emit(g, { type: 'sfx', name: 'buzzer' });
           break;
         }
         p.warned = true;
@@ -1883,6 +1895,21 @@
       doAction(g); g.prompt = keep;
       return true;
     }
+    if (sk.key === 'hand') { // 🦾 マジックハンド：落とし物を 1 つ手もとへ（ないときは徳を使わない）
+      const it = handTarget(g);
+      if (!it) { toast(g, pl.carrying && g.items.some((i) => !isVeg(i)) ? '🦾 手がふさがっている（持っている物を渡すか置いてから）' : '🦾 落とし物に照準（＋）を合わせて使おう（' + HAND_D + 'm まで・照準がオレンジの丸になったらつかめる）。徳は減らない', 'info'); return false; }
+      pl.toku -= cost; g.stats.skillsUsed++; skillCount(g, sk.key); g.stats.hand = (g.stats.hand || 0) + 1;
+      emit(g, { type: 'skill', key: sk.key, quiet: true });
+      emit(g, { type: 'handGrab', key: it.key, x: it.x, z: it.z });
+      if (isVeg(it)) vegPick(g, it, true);
+      else {
+        it.taken = true; pl.carrying = it; g.items = g.items.filter((i) => i !== it);
+        const owner = person(g, it.owner);
+        toast(g, '🦾 ' + it.name + 'をつかんだ！ ' + (owner && owner.state !== 'gone' ? '持ち主は「' + it.hint + '」らしい' : '持ち主はもう降りたかも…') + (it.weapon ? '　☂ パンチで振り回せる' : ''), 'good'); // 「つかんだ」音は game.js のアニメーションで、つめが閉じたときに鳴らす
+        if (g.multi) toOthers(g, { type: 'toast', text: '👜 だれかが' + it.name + 'を拾った！（スれるかも…）', kind: 'info' });
+      }
+      return true;
+    }
     if (sk.key === 'transfer') {
       if (pl.seat >= 0) { toast(g, 'もう座っている', 'info'); return false; }
       const ns = nextStation(g);
@@ -1918,6 +1945,48 @@
     pl.toku -= cost; g.stats.skillsUsed++; skillCount(g, sk.key);
     emit(g, { type: 'skill', key: sk.key });
     return true;
+  }
+  // 🦾 マジックハンドでつかむ落とし物：照準（画面のまんなか）を合わせた物だけ（2026-12-20・本人：ちゃんと合わせないと拾えないように）。
+  //   見ている線から 0.25m（遠いほど少し広く）以内で、いちばん線に近い物。手がふさがっているときは野菜だけ
+  function handTarget(g) {
+    const pl = g.player, cp = Math.cos(pl.pitch), fx = -Math.sin(pl.yaw) * cp, fy = Math.sin(pl.pitch), fz = -Math.cos(pl.yaw) * cp, ey = eyeY(g);
+    let best = null, bs = 1e9;
+    for (const it of g.items) {
+      if (it.taken || (pl.carrying && !isVeg(it)) || (it.dropBy === g.pi && g.t - it.dropT < 1)) continue;
+      const dx = it.x - pl.x, dy = 0.05 - ey, dz = it.z - pl.z, d = Math.hypot(dx, dz); if (d > HAND_D) continue;
+      const t = dx * fx + dy * fy + dz * fz; if (t <= 0) continue;
+      const perp = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - t * t));
+      if (perp < 0.25 + 0.03 * d && perp < bs) { bs = perp; best = it; }
+    }
+    return best;
+  }
+  // 🥕 商店街前：野菜を拾う（持ち歩かずに、すぐ集まる）
+  function vegPick(g, it, hand) {
+    g.items = g.items.filter((i) => i !== it);
+    const b = g.boss, left = g.items.filter(isVeg).length;
+    g.stats.veg = (g.stats.veg || 0) + 1;
+    deed(g, 5, (hand ? '🦾 ' : '🥬 ') + it.name + 'を拾った（あと ' + left + ' 個）');
+    if (!hand) emit(g, { type: 'sfx', name: 'pick' });
+    const lady = b && b.vegLady != null ? person(g, b.vegLady) : null;
+    if (!left) { if (lady && lady.state !== 'gone') { lady.expr = 'happy'; lady.exprT = 6; bubble(g, lady, 'まあ！ 全部拾ってくれたの！ ありがとうねぇ', 3); } toast(g, '🥬 野菜を全部拾った！', 'good'); }
+    else if (lady && lady.state !== 'gone' && g.r.chance(0.4)) bubble(g, lady, g.r.pick(['あらありがとう！', 'まだ転がってるのよ〜', 'そっちにもあるわ！']), 1.8);
+  }
+  // 野菜をばらまく（おばちゃんの近くから、車両のあちこちへ転がっていく）
+  function vegScatter(g, x0) {
+    const r = g.r;
+    for (const [key, name] of VEG) {
+      const [x, z] = aisleClamp(x0 + r.range(-1.5, 1.5), r.range(-0.7, 0.7)), a = r.range(0, Math.PI * 2), v = r.range(0.6, 1.2);
+      g.items.push({ id: g.nextId++, key, name, pts: 0, veg: 1, owner: -1, x, z, vx: Math.cos(a) * v * 2.5, vz: Math.sin(a) * v * 0.4, t0: g.t, noticeAfter: 1e9, hint: '', taken: false });
+    }
+    emit(g, { type: 'sfx', name: 'drop' });
+  }
+  // 野菜は電車がゆれるたびに、ころころ転がる（2026-12-20）
+  function vegRoll(g, it, dt) {
+    const k = Math.exp(-0.5 * dt); it.vx *= k; it.vz *= k;
+    if (Math.hypot(it.vx, it.vz) < 0.08 && g.r() < (g.phase === 'stop' ? 0.03 : 0.12) * dt) { const a = g.r.range(0, Math.PI * 2), v = g.r.range(0.4, 0.9); it.vx = Math.cos(a) * v * 1.8; it.vz = Math.sin(a) * v * 0.4; }
+    const nx = it.x + it.vx * dt, nz = it.z + it.vz * dt, [cx, cz] = aisleClamp(nx, nz);
+    if (cx !== nx) it.vx = -it.vx * 0.6; if (cz !== nz) it.vz = -it.vz * 0.6;
+    it.x = cx; it.z = cz;
   }
   // 変装：お年寄りに化けて、目の前に座っている人に席を譲ってもらう（2.5 秒ごとに。5 回に 1 回くらいバレる）
   // 変装しても譲ってくれない人：[ひとこと, 精神のダメージ]
@@ -3298,7 +3367,7 @@
     if (p.stolen >= 3) return; // 盗みすぎない
     // 床の落とし物（プレイヤーの近くは避ける）
     let goal = null, bd = 9;
-    for (const it of g.items) { const d = dist2(it.x, it.z, p.x, p.z); if (d < bd && bodies(g).every(b => dist2(it.x, it.z, b.x, b.z) > 0.8)) { bd = d; goal = { kind: 'item', id: it.id, x: it.x, z: it.z }; } }
+    for (const it of g.items) { if (isVeg(it)) continue; const d = dist2(it.x, it.z, p.x, p.z); if (d < bd && bodies(g).every(b => dist2(it.x, it.z, b.x, b.z) > 0.8)) { bd = d; goal = { kind: 'item', id: it.id, x: it.x, z: it.z }; } }
     if (!goal && g.r.chance(0.45)) {
       const sl = g.people.filter(q => q.state === 'seated' && q.sleep && !q.robbedAt && !q.robbed && dist2(q.x, q.z, p.x, p.z) < 7);
       if (sl.length) { const v = g.r.pick(sl); v.robbed = true; const s = g.seats[v.seat]; goal = { kind: 'pocket', id: v.id, x: s.x, z: s.fz }; }
@@ -3321,10 +3390,12 @@
     yuen: { tier: 1, name: '遊園地前', kind: 'balloon', n: [3, 3], msg: '風船を持った子どもたち。割れるとびっくり' },
     furyo: { tier: 2, name: '不良高校前', kind: 'yanki', n: [3, 3], msg: 'ヤンキーが大勢乗ってくる。床に座りこむ・客にからむ' },
     hatsumode: { tier: 2, off: true, ev: true, name: '初詣の神社前', kind: 'yukata', n: [11, 13], survive: true, msg: '晴れ着の人で超満員！ 次の駅まで体力を 40 以上残して耐えろ' }, // 🎉 イベント（初詣電車）だけ
-    hanabi: { tier: 2, name: '花火大会前', kind: 'yukata', n: [11, 13], survive: true, msg: '浴衣の人で超満員！ 次の駅まで体力を 40 以上残して耐えろ' },
+    hanabi: { tier: 2, off: true, name: '花火大会前', kind: 'yukata', n: [11, 13], survive: true, msg: '浴衣の人で超満員！ 次の駅まで体力を 40 以上残して耐えろ' },
     keiba: { tier: 2, name: '競馬場前', kind: 'keiba', n: [3, 3], msg: '馬券が外れた人たちが八つ当たり…' },
     ninja: { tier: 2, name: '忍者の里', kind: 'ninja', n: [3, 3], msg: 'ふつうの乗客にまぎれた忍者を見破れ（人まちがいに注意）' },
-    josei: { tier: 2, name: '女性専用車両の乗換駅', kind: 'lady', n: [9, 11], hands: true, msg: '女性客がどっと乗ってくる。近くを通るときは手を挙げて（踏ん張る）通ろう' },
+    josei: { tier: 2, off: true, name: '女性専用車両の乗換駅', kind: 'lady', n: [9, 11], hands: true, msg: '女性客がどっと乗ってくる。近くを通るときは手を挙げて（踏ん張る）通ろう' },
+    shoten: { tier: 1, name: '商店街前', kind: 'veg', veg: true, msg: '八百屋さん帰りのおばちゃんの袋がやぶれた！ 転がる野菜 8 個を、次の駅までに全部拾え' }, // 2026-12-20・アンケート
+    police: { tier: 2, name: '刑務所前', kind: 'convict', n: [2, 2], all: true, msg: '刑務所から脱獄した 2 人が、乗客にまぎれた！ 📋 手配書の特徴をよく見て取り押さえろ（人まちがいに注意）' }, // 2026-12-20・アンケート
     reien: { tier: 3, name: 'うらめし霊園前', kind: 'ghost', n: [3, 3], msg: '幽霊が乗客に乗り移る！ 🧂 塩をまいて除霊しろ。次の駅までに' },
     shuden: { tier: 3, name: '終電の飲み屋街', kind: 'nomi', n: [4, 4], msg: '酔っぱらいだらけ。からまれる前に声をかけよう' },
     maou: { tier: 3, name: '魔王城前', maou: true, msg: '「車両の魔王」と手下が乗ってくる…！ 魔王を倒せ' },
@@ -3343,12 +3414,14 @@
     ninja: { types: ['salaryman', 'ol', 'student'], hidden: true, note: '🥷 …足音がまったくしない', label: '「…忍者ですよね？」と見破る', reply: 'ドロン！ …見破られたでござる', pts: 30, scary: 0.3, lines: ['…ニンニン', '（天井を見上げている）'] },
     lady: { types: ['ol'], female: true, plain: true },
     ghost: { types: ['ol', 'salaryman'], name: '幽霊', look: ['白', '#eef2f6'], skin: '#dfe8ee', lines: ['うらめしや…', '…さむい…', 'ひゅ〜どろどろ…'], note: '👻 足が…ない？', salt: true },
+    convict: { types: ['salaryman', 'ol', 'student', 'otaku'], hidden: true, note: '👀 …目が泳いでいる。ドアのほうばかり見ている', label: '🚓「脱獄犯だな！」と取り押さえる', reply: '…くそっ、見つかったか（観念した）', pts: 35, scary: 1, lines: ['…（そわそわ）', '…（キョロキョロ）', '…（ちらっと後ろを見る）', '…（ドアをじっと見る）', '…ま、まだか…'] },
     nomi: { types: ['drunk', 'salaryman'], name: '酔っぱらい', lines: ['もう一軒いこうよぉ〜', 'ういっく…', '部長〜聞いてくださいよ〜'], note: '🍺 べろべろに酔っている', label: '「大丈夫ですか？」と声をかける', reply: '…すみませぇん（寝る）', pts: 20, scary: 0.2, approach: true, near: { r: 1.5, cont: 0.7 } },
   };
   const BOSS_PTS = [0, 60, 100, 150];
   const BOSS_LEFT = 1, SURVIVE_STA = 40;
   // ボス駅で、まだ片付いていない困った人の数（幽霊に乗り移られた人もふくむ）
   function bossLeft(g, b) {
+    if (b.veg) return g.items.filter(isVeg).length;
     return b.ids.filter((id) => { const p = person(g, id); return p && p.state !== 'gone' && p.state !== 'exit' && p.state !== 'ko' && (p.possessed || (p.role === 'bx' && !p.bxDone)); }).length;
   }
   // 画面に出すボス駅の様子（game.js の HUD）
@@ -3358,7 +3431,9 @@
     if (b.survive) return { name: B.name, text: '体力 ' + SURVIVE_STA + ' 以上で耐えろ', ok: g.player.stamina >= SURVIVE_STA };
     if (b.hands) return { name: B.name, text: '手を挙げて通る・ミス ' + b.fail + '/1', ok: b.fail <= 1 };
     if (b.maou) return { name: B.name, text: '車両の魔王を倒せ', ok: false };
-    const left = bossLeft(g, b), need = Math.max(0, left - BOSS_LEFT);
+    const left = bossLeft(g, b), need = Math.max(0, left - (b.veg || B.all ? 0 : BOSS_LEFT));
+    if (b.veg) return { name: B.name, text: need ? '野菜 あと ' + need + ' 個' : 'クリア！', ok: !need, left };
+    if (B.all && need) { const w = b.ids.map((id) => person(g, id)).filter((p) => p && p.wanted && p.role === 'bx' && !p.bxDone && p.state !== 'gone' && p.state !== 'exit' && p.state !== 'ko').map((p) => p.wanted); return { name: B.name, text: 'あと ' + need + ' 人 📋 ' + w.join('／'), ok: false, left }; }
     return { name: B.name, text: need ? 'あと ' + need + ' 人' + (B.kind === 'ghost' ? '（🧂 塩）' : '') : 'クリア！', ok: !need, left };
   }
   function planBoss(g) {
@@ -3399,6 +3474,7 @@
     const put = (arr) => { for (const q of arr) { while (room() <= 0) { const i = g.boardQueue.findIndex((x) => !x.v); if (i < 0) return; g.boardQueue.splice(i, 1); } g.boardQueue.push(q); } };
     if (B.event) { for (let i = 0; i < 8; i++) put([{ at: 0, type: 'elderly' }]); g.boss = null; return true; }
     if (B.maou) { put([{ at: 0, type: 'emperor', v: 'emperor' }, { at: 0, type: 'henchman', v: 'hench' }, { at: 0, type: 'henchman', v: 'hench' }]); g.boss.maou = true; return true; } // 手下は 2 人（2026-11-12：クリア率 6% だったので 3→2）
+    if (B.veg) { g.boss.veg = true; put([{ at: 0, type: 'obachan', v: 'vegLady' }]); return true; }
     const X = BX[B.kind], n = r.int(B.n[0], B.n[1]);
     for (let i = 0; i < n; i++) put([{ at: 0, type: r.pick(X.types), v: 'bx:' + B.kind }]);
     if (B.hands) { g.boss.hands = true; g.nextChikanCheck = 4; }
@@ -3421,6 +3497,11 @@
     if (X.h) p.h *= X.h;
     if (kind === 'ghost') { p.look.mask = false; p.possT = r.range(4, 8); }
     if (kind === 'nomi') p.look.skin = '#e89a7a';
+    if (kind === 'convict') { // 📋 手配書：服の色・男女・メガネかマスク（どちらかはかならず。似た人もいるので、よく見る）
+      const gl = r.chance(0.5); p.look.glasses = gl; p.look.mask = !gl; p.fleeCD = r.range(2, 5);
+      p.wanted = p.look.topName + '・' + (p.female ? '女' : '男') + '・' + (gl ? 'メガネ' : 'マスク');
+      if (g.boss) { g.boss.wn = (g.boss.wn || 0) + 1; toast(g, '📋 手配書 ' + g.boss.wn + '：' + p.look.topName + 'の服の' + (p.female ? '女性' : '男性') + '（' + (gl ? 'メガネ' : 'マスク') + '）', 'warn'); }
+    }
     // 3D の衣装（見た目）：オンライン対戦の参加者にも届くように look に入れる
     if (!X.hidden) p.look.costume = kind === 'animal' ? 'animal:' + p.dispName : kind;
   }
@@ -3444,10 +3525,22 @@
         p.possT = 2;
       }
     }
+    if (p.bxk === 'convict' && !p.bxDone && p.state !== 'ko') { // 🚓 挙動不審：目が泳ぐ・汗・うろうろ（2026-12-20・本人）
+      if (!(p.exprT > 0) && g.r() < dt * 1.2) { p.expr = 'shifty'; p.exprT = g.r.range(1.5, 3.5); }
+      p.pace = (p.pace == null ? g.r.range(3, 6) : p.pace) - dt;
+      if (p.pace <= 0) { p.pace = g.r.range(4, 8); if (p.state === 'stand' && g.r.chance(0.55)) { releaseSlot(g, p); const [tx, tz] = aisleClamp(p.x + g.r.range(-1.8, 1.8), g.r.range(-0.6, 0.6)); p.state = 'walk'; p.tx = tx; p.tz = tz; p.then = 'stand'; } }
+    }
+    if (p.bxk === 'convict' && p.state === 'stand') { // 🚓 近づくと、すっと離れていく（追いつめれば取り押さえられる）
+      p.fleeCD -= dt;
+      if (p.fleeCD <= 0 && pl.seat < 0 && dist2(p.x, p.z, pl.x, pl.z) < 1.3) {
+        p.fleeCD = g.r.range(6, 10);
+        if (g.r.chance(0.5)) { releaseSlot(g, p); const [tx, tz] = aisleClamp(p.x + (p.x > pl.x ? 1 : -1) * g.r.range(2.5, 4), g.r.range(-0.6, 0.6)); p.state = 'walk'; p.tx = tx; p.tz = tz; p.then = 'stand'; bubble(g, p, '…（すっと離れる）', 1.5); }
+      }
+    }
     if (p.bxT <= 0) {
       p.bxT = g.r.range(4, 8);
       const L = Array.isArray(X.lines) ? X.lines : (X.lines && X.lines[p.dispName]) || [];
-      if (L.length && (!X.hidden || g.r.chance(0.25))) bubble(g, p, g.r.pick(L), 2);
+      if (L.length && (!X.hidden || g.r.chance(p.bxk === 'convict' ? 0.5 : 0.25))) bubble(g, p, g.r.pick(L), 2);
       if (X.pop && g.r.chance(0.4)) { // 風船が割れる
         bubble(g, p, 'パーン！！ うわーん！', 2); emit(g, { type: 'sfx', name: 'hit' });
         for (const q of g.people) if (q !== p && q.state !== 'gone' && dist2(q.x, q.z, p.x, p.z) < 3.5) { q.expr = 'surprised'; q.exprT = 2; if (q.sleep && !q.oversleep) q.sleep = 0; }
@@ -3523,7 +3616,9 @@
     if (b.survive) clear = !g.over && g.player.stamina >= SURVIVE_STA;
     else if (b.hands) clear = b.fail <= 1;
     else if (b.maou) clear = !g.people.some((p) => p.role === 'emperor' && p.state !== 'ko' && p.state !== 'gone' && p.state !== 'exit');
-    else clear = bossLeft(g, b) <= BOSS_LEFT;
+    else clear = bossLeft(g, b) <= (b.veg || B.all ? 0 : BOSS_LEFT); // 商店街前（野菜）・刑務所前（脱獄犯）は全部
+    if (b.veg) { const n = g.items.filter(isVeg).length; g.items = g.items.filter((i) => !isVeg(i)); if (n) toast(g, '🥬 拾えなかった野菜 ' + n + ' 個は、駅員さんが集めてくれた…', 'info'); }
+    if (B.all && !clear) toast(g, '🚨 脱獄犯に逃げられた…', 'bad');
     if (b.key === 'reien') {
       const left = b.ids.map(alive).filter((p) => p && p.possessed);
       for (const p of left) { p.possessed = false; leave(g, p); bubble(g, p, '…（ふらふらと降りていく）', 2); }
@@ -3590,6 +3685,12 @@
   function setupVillain(g, p, v) {
     const r = g.r, st = g.station;
     if (v.startsWith('bx:')) { setupBx(g, p, v.slice(3)); return; }
+    if (v === 'vegLady') { // 🥕 商店街前：袋がやぶれて野菜が転がる
+      p.wantSeat = true; p.dest = capDest(g, (g.boss ? g.boss.deadline : st + 1) + 1);
+      if (g.boss && g.boss.veg) { g.boss.vegLady = p.id; vegScatter(g, p.x); }
+      bubble(g, p, 'あらやだ！ 袋がやぶれて野菜が〜！ だれか拾って〜！', 3); p.expr = 'surprised'; p.exprT = 4;
+      return;
+    }
     if (g.boss && g.boss.maou && (v === 'emperor' || v === 'hench')) p.maouGang = true;
     if (!g.seenVillain[v] && VILLAIN_MSG[v] && !g.tutorial) { g.seenVillain[v] = true; toast(g, VILLAIN_MSG[v], 'warn'); }
     if (v === 'suri') { p.role = 'suri'; p.wantSeat = false; p.sleep = 0; p.suri = { ph: 'roam', t: r.range(4, 8) }; p.hp = 2; p.dest = capDest(g, st + r.int(3, 5)); }
@@ -3870,7 +3971,8 @@
   // 音もれ・弁当の人がまわりにいるか（いれば、ふつうの人にも「注意する」が出る＝人まちがいもある）
   function nearSmellOrLeak(g) {
     const pl = g.player;
-    return g.people.find((q) => (q.role === 'leak' || q.role === 'bento' || (q.role === 'bx' && q.bxk === 'ninja' && !q.bxDone)) && q.state !== 'ko' && q.state !== 'gone' && q.state !== 'fight' && dist2(q.x, q.z, pl.x, pl.z) < 3.5) || null;
+    return g.people.find((q) => (q.role === 'leak' || q.role === 'bento' || (q.role === 'bx' && q.bxk === 'ninja' && !q.bxDone)) && q.state !== 'ko' && q.state !== 'gone' && q.state !== 'fight' && dist2(q.x, q.z, pl.x, pl.z) < 3.5)
+      || g.people.find((q) => q.role === 'bx' && q.bxk === 'convict' && !q.bxDone && q.state !== 'ko' && q.state !== 'gone' && q.state !== 'exit') || null; // 🚓 脱獄犯はどこにいても（だれでも取り押さえられる＝人まちがいもある）
   }
   const WARN_LABEL = { stare: '「…なにか用ですか？」と聞く', irritate: '「落ち着いてください…」と声をかける', grumble: '「声、大きいですよ」と注意する', leak: '「音、もれてますよ」と注意する', bento: '「においが…」と注意する', pack: '「リュック、前に抱えてもらえますか」と頼む', door: '「奥に詰めてもらえますか」と頼む', preach: '「すみません、ひとりにしてください」と言う' };
   function warnPrompt(g, ap, apd, seated) {
@@ -3962,12 +4064,12 @@
     return true;
   }
   // こわい人に注意すると、逆ギレして向かってくる
-  function angerFight(g, p) {
+  function angerFight(g, p, msg) {
     hurtMind(g, 10, '逆ギレされた');
     p.brute = { hp: p.type === 'yankee' ? 4 : 3, dmg: p.type === 'yankee' ? 12 : 10, guard: 0.3 };
     p.angryFight = true; p.expr = 'angry'; p.exprT = 5;
     setAggro(g, p, g.multi ? g.pi : 0);
-    toast(g, '逆ギレして向かってきた！ 構えたらパンチでカウンター、当たる直前にガードでパリィ', 'warn');
+    toast(g, (msg || '逆ギレして向かってきた！') + ' 構えたらパンチでカウンター、当たる直前にガードでパリィ', 'warn');
   }
   function punchBrute(g, p, dmgMul) {
     const pi = g.multi ? g.pi : 0, isGang = p.role === 'hench' || p.role === 'emperor', bossId = p.role === 'emperor' ? p.id : p.boss;
@@ -4156,6 +4258,7 @@
       if (g.items.length < (hasRule(g, 'items') ? 4 : g.classic ? 2 : 1) && g.r.chance(g.bal2 ? 0.85 : 0.6)) dropItem(g);
     }
     for (const it of g.items) {
+      if (isVeg(it)) { if (it.vx != null) vegRoll(g, it, dt); continue; }
       const o = person(g, it.owner);
       if (o && o.state !== 'gone' && !it.noticed && g.t - it.t0 > it.noticeAfter) {
         it.noticed = true; o.expr = 'worried'; o.exprT = 8; bubble(g, o, 'あれ？' + it.name + 'がない…', 2.5);
@@ -4339,10 +4442,10 @@
   return {
     VS, VS_EV, vsEvNow, vsDarkNow, vsOn, vsDuo, vsLog, vsRecap, vsCanReport, vsReport, vsLook, vsLookGen, vsTraits,
     PTYPES, diagnose, villainKO, BOSS, bossStatus, STORY, STORY_EV, storyDef, storyStars, VIEWS,
-    C, LINE, LOOP_N, loopPlan, styleOf, TYPES, SKILLS, ITEMS, ACHIEVEMENTS, TITLES, DOORS, STATS, STAT_MAX, STAT_CAP_TOTAL, STAT_CAP_FAIR, normStats, statSum, capStats, xpNeed, levelOf, statPoints, xpGain,
+    C, LINE, LOOP_N, loopPlan, styleOf, TYPES, SKILLS, ITEMS, VEG, isVeg, HAND_D, ACHIEVEMENTS, TITLES, DOORS, STATS, STAT_MAX, STAT_CAP_TOTAL, STAT_CAP_FAIR, normStats, statSum, capStats, xpNeed, levelOf, statPoints, xpGain,
     DAILY_RULES, dailyRule, hasRule, saveGame, loadGame,
     teamScore, reviveCost,
     CPU_LV, styleLv, styleParse, guestOn, boardEta, create, update, updateMulti, movePlayer, ghostStep, ghostMove, dropPlayer, botInput, finalScoreOf, standings, setCtx, PID, finalScore, checkAchievements, observe, stationName, nextStation, lastStation, person, titleFor, skillCost, rng,
-    KO_PTS, REPORT_T, STORY_END, STORY_END_BEST, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { vsCrime, vsArrive, vsDepart, vsEvStart, vsBountySet, vsSees, vsPocket, vsPocketPrompt, vsPlant, vsPlantPrompt, warmup, pickType, say, seatLife, seatPrompt, tripTarget, doTrip, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
+    KO_PTS, REPORT_T, STORY_END, STORY_END_BEST, GOOD_MAX, BABY_P, strollerAt, GESTS, gestureNotes, _internal: { vsCrime, vsArrive, vsDepart, vsEvStart, vsBountySet, vsSees, vsPocket, vsPocketPrompt, vsPlant, vsPlantPrompt, warmup, pickType, say, seatLife, seatPrompt, tripTarget, doTrip, seatedPick,  punchPlayer, addKarma, bxHurt, sitAt, updateThief, spawnVillain, updateSuri, villainCount, planVillains, hogClaim, atOpenDoor, spawn, freeSeat, leave, placeStanding, releaseSlot, aimTarget, computePrompt, doAction, doPunch, doThrow, throwRange, throwTarget, useSkill, tryStartChikan, dropItem, handTarget, vegScatter, witnessFactor, priorityNear, nearestFreeSeat, playerSit, playerStand, aisleClamp, headY },
   };
 });
