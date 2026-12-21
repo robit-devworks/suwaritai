@@ -22,6 +22,13 @@
     if (BETA) return;
     try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: name, title: name, event: true }); } catch (e) { /* 無視 */ }
   }
+  // 遊んだ回数と人数を数える（Firebase の stats/{ゲーム}：p＝回数・u＝はじめて遊んだ端末の数。ROBIT のサイトに出す・2026-12-21・本人）。公開サイトだけ・開発者とテスターの端末は数えない
+  const playCount = (g) => { try {
+    if (!/(^|\.)robit-devworks\.(com|github\.io)$/.test(location.hostname) || localStorage.getItem('skipgc') === 't' || localStorage.getItem('destroy-go-dev') === '1' || localStorage.getItem('destroy-go-tester') === '1') return;
+    const U = 'https://destroy-go-default-rtdb.asia-southeast1.firebasedatabase.app/stats/' + g + '/', inc = JSON.stringify({ '.sv': { increment: 1 } });
+    const put = (k) => fetch(U + k + '.json', { method: 'PUT', body: inc, keepalive: true }).catch(() => {});
+    put('p'); const k = 'robit-played-' + g; if (!localStorage.getItem(k)) { localStorage.setItem(k, '1'); put('u'); }
+  } catch (e) {} };
   const NEW_UNTIL = '2026-11-25'; // この日まで、新しく入ったもの（今日のルール・練習乗車）に「NEW」の印
   const MODE_JA = { classic: '旧ダイヤ', rookie: '見習い乗車', online: 'オンライン', bossrush: 'ボス駅ラッシュ', ranked: 'ランク線', mikiwame: '見極め線', ruletest: 'ルールのお試し', practice: '練習乗車', bosstest: 'ボス駅テスト', story: 'ストーリー', loop: '環状線β', guidetest: '座り方の案内のお試し', tutorial: 'チュートリアル', normal: 'たちっぱ線', daily: '今日のダイヤ', endless: '終点なし', hard: '満員地獄', jiji: '敬老の日' };
 
@@ -3123,6 +3130,7 @@
     if (!resume && loadSave() && !confirm('保存してある続き（' + loadSave().desc + '）は消えます。新しく始めますか？')) return;
     if (!resume) clearSave();
     track(resume ? '続きから再開：' + (MODE_JA[mode.split(':')[0]] || mode) : (profile.plays ? '出発した：' : '初めて出発した：') + (MODE_JA[mode.split(':')[0]] || mode));
+    if (!resume && !BETA) playCount('suwaritai');
     initAudio();
     clearWorld();
     // 見習い乗車：はじめの 3 回は自動（たちっぱ線）。「路線・練習」の「🔰 見習い乗車」でいつでも遊べる
